@@ -8,7 +8,7 @@ import pytest
 from src.preprocessing.foreground import character_mask
 from src.preprocessing.normalize import denoise, fix_lighting
 from src.rigging.auto_joints import suggest_joints
-from tests.helpers import REST_JOINTS, draw_character, make_paper_photo
+from src.samples import REST_JOINTS, draw_character, make_paper_photo
 
 
 def max_error(joints):

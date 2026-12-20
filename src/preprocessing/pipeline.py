@@ -8,7 +8,12 @@ import numpy as np
 
 from src.preprocessing.foreground import character_mask, make_bgra, make_rgba
 from src.preprocessing.image_input import save_image
-from src.preprocessing.normalize import denoise, fix_lighting, resize_keep_ratio, scaled_size
+from src.preprocessing.normalize import (
+    denoise,
+    fix_lighting,
+    resize_keep_ratio,
+    scaled_size,
+)
 
 WORK_SIZE = (400, 500)  # rộng, cao theo pixel
 

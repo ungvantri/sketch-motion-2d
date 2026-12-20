@@ -7,8 +7,10 @@ os.environ.setdefault("SDL_AUDIODRIVER", "dummy")
 
 import numpy as np
 import pygame
+import pytest
 
 from src.preprocessing.foreground import character_mask
+from src.preprocessing.image_input import save_image
 from src.rigging.auto_joints import suggest_joints
 from src.samples import draw_character
 from src.ui import screens
@@ -64,3 +66,47 @@ def test_joint_screen_moves_joint():
     out = screens.run_joint_screen(screen, drawing, None, joints)
     assert abs(out["elbow_r"][0] - (ex + 20)) < 1.5 and abs(out["elbow_r"][1] - (ey - 10)) < 1.5
     assert out["wrist_r"] == joints["wrist_r"]
+
+
+def test_zoomed_editor_ignores_both_margins():
+    pygame.init()
+    screen = pygame.display.set_mode(SIZE)
+    mask = np.zeros((500, 400), np.uint8)
+    e = pygame.event.Event
+    pygame.event.clear()
+    for key in (pygame.K_TAB, pygame.K_MINUS, pygame.K_MINUS):
+        pygame.event.post(e(pygame.KEYDOWN, key=key))
+    # 50 %, lề màn hình (324, 275), lề ảnh nguồn 50 px ở trên.
+    for point in ((323, 368), (424, 285), (501, 368)):
+        pygame.event.post(e(pygame.MOUSEBUTTONDOWN, pos=point, button=1))
+        pygame.event.post(e(pygame.MOUSEBUTTONUP, pos=point, button=1))
+    pygame.event.post(e(pygame.KEYDOWN, key=pygame.K_RETURN))
+    out = screens.run_mask_screen(screen, draw_character(), mask, (0, 50, 400, 400))
+    assert out[186, 354] == 255 and not out[:50].any() and not out[:, :10].any()
+
+
+@pytest.mark.parametrize("key", [pygame.K_o, pygame.K_p, None])
+def test_input_screen_opens_file_or_accepts_drop(tmp_path, monkeypatch, key):
+    pygame.init()
+    screen = pygame.display.set_mode(SIZE)
+    path = tmp_path / "hình mẫu.png"
+    save_image(path, draw_character())
+    monkeypatch.setattr(screens, "_select_path", lambda: str(path))
+    pygame.event.clear()
+    event = (pygame.event.Event(pygame.KEYDOWN, key=key) if key is not None else
+             pygame.event.Event(pygame.DROPFILE, file=str(path)))
+    pygame.event.post(event)
+    image, photo = screens.run_input_screen(screen)
+    assert np.array_equal(image, draw_character())
+    assert photo == (key == pygame.K_p)
+
+
+def test_cancel_picker_keeps_drawing(monkeypatch):
+    pygame.init()
+    screen = pygame.display.set_mode(SIZE)
+    monkeypatch.setattr(screens, "_select_path", lambda: "")
+    pygame.event.clear()
+    pygame.event.post(pygame.event.Event(pygame.MOUSEBUTTONDOWN, button=1, pos=(269, 215)))
+    pygame.event.post(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_o))
+    pygame.event.post(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_RETURN))
+    assert screens.run_drawing_screen(screen)[65, 45].max() < 60

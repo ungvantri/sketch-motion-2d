@@ -2,9 +2,9 @@
 
 | Nội dung | Ghi nhận |
 | --- | --- |
-| Ca kiểm tra | KT01, KT02, KT08 của Nguyễn Quang Vinh, kiểm thử tự động ngày 2026-12-20 |
+| Ca kiểm tra | KT01, KT02, KT08, kiểm thử tự động ngày 2026-12-20 |
 | Môi trường | Python 3.12.10, NumPy 2.5.4, OpenCV 5.0.0; CPU: Intel64 Family 6 Model 151 Stepping 2, GenuineIntel; 12 luồng; hệ điều hành Windows |
-| Tái hiện | Chạy `python -m tools.run_vinh_experiments` từ thư mục gốc. Xem thêm [kiểm thử tích hợp](../../../tests/integration/test_vinh.py). |
+| Tái hiện | Chạy `python -m tools.run_mask_and_collision_checks` từ thư mục gốc. Xem thêm [sửa mặt nạ](../../../../tests/integration/test_mask_editing.py) và [va chạm](../../../../tests/integration/test_obstacle_collisions.py). |
 | Dữ liệu | Nhân vật mẫu 400 × 500 px, cảnh 800 × 600 px. Ảnh giấy và thao tác điều khiển đều được mô phỏng. |
 
 ## KT01. Áo trắng và khe chân

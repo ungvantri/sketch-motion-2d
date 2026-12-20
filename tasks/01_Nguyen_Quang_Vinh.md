@@ -17,7 +17,7 @@ Vinh phụ trách ảnh đầu vào và màn hình PyGame. Phần xử lý ảnh
 
 ## 2. Hiển thị và trò chơi vượt chướng ngại vật
 
-- [x] Phụ trách vòng lặp PyGame, chuyển giữa chế độ xem thử và hai trò chơi. Hiển thị khung hình, điểm và trạng thái do từng trò cung cấp. Khi chọn webcam, hiển thị [ảnh và xương](../src/ui/webcam.py) ở góc trên bên phải. Cho phép quay về màn hình chọn nhân vật cả khi đang chơi và khi [tạm dừng](../docs/experiments/2026-12-20_UI_nguyen-quang-vinh/paused.png).
+- [x] Phụ trách vòng lặp PyGame, chuyển giữa chế độ xem thử và hai trò chơi. Hiển thị khung hình, điểm và trạng thái do từng trò cung cấp. Khi chọn webcam, hiển thị [ảnh và xương](../src/ui/webcam.py) ở góc trên bên phải. Cho phép quay về màn hình chọn nhân vật cả khi đang chơi và khi [tạm dừng](../docs/experiments/2026-12-20/editor_and_webcam/paused.png).
 - [x] Cài đặt trò vượt chướng ngại vật. Dùng vùng nhân vật sau biến đổi để xét va chạm, phân biệt né thành công với va chạm và cập nhật điểm theo luật nhóm thống nhất.
 
 ## 3. Bàn giao và tích hợp
@@ -40,8 +40,8 @@ Vinh phụ trách ảnh đầu vào và màn hình PyGame. Phần xử lý ảnh
 | --- | --- |
 | CN01, CN02 | [Quy trình xử lý](../src/preprocessing/pipeline.py), [giao diện](../src/ui/screens.py), [kiểm thử](../tests/unit/test_preprocessing.py). So sánh ảnh bằng Tab, sửa vùng giữ bằng hai nút chuột. |
 | Tích hợp với Trí và Huân | [Ảnh dang tay](../assets/samples/drawings/sample_character.png), [mặt nạ](../assets/samples/characters/sample_character_mask.png), [RGBA](../assets/samples/characters/sample_character_rgba.png), [khớp](../assets/samples/characters/sample_character_joints.json), [phép đổi](../assets/samples/characters/sample_character_transform.json) và [quy ước dữ liệu](../README.md#ban-giao). |
-| Giao diện và nhận khớp | [Minh họa Mochi](../tools/mochi.py), [bố cục](../src/ui/studio.py), [sân khấu](../src/ui/playback.py), [nhận khớp ảnh tĩnh](../src/rigging/pose_model.py), [minh chứng](../docs/experiments/2026-12-20_UI_nguyen-quang-vinh/ket_qua.md). |
-| CN06, CN08 | [Vòng lặp](../src/app.py), [va chạm](../src/games/obstacle_course.py), [kiểm thử tích hợp](../tests/integration/test_vinh.py). Dùng alpha > 10/255. Mỗi vật né được cộng một điểm, mỗi vật chạm tăng bộ đếm một lần. |
-| KT01, KT02, KT08 | [Kết quả và ảnh](../docs/experiments/2026-12-20_KT01_KT02_KT08_nguyen-quang-vinh/ket_qua.md), [so sánh ba phương pháp](../docs/experiments/2026-12-20_KT01_kiem-thu-tu-dong/ket_qua.md), [chạy hai trò chơi](../docs/experiments/2026-12-20_GAME_kiem-thu-tu-dong/ket_qua.md). |
+| Giao diện và nhận khớp | [Minh họa Mochi](../tools/art/mochi.py), [bố cục](../src/ui/studio.py), [sân khấu](../src/ui/playback.py), [nhận khớp ảnh tĩnh](../src/rigging/pose_model.py), [minh chứng](../docs/experiments/2026-12-20/editor_and_webcam/ket_qua.md). |
+| CN06, CN08 | [Vòng lặp](../src/app/stage.py), [va chạm](../src/games/obstacle_course.py), [kiểm thử va chạm](../tests/integration/test_obstacle_collisions.py). Dùng alpha > 10/255. Mỗi vật né được cộng một điểm, mỗi vật chạm tăng bộ đếm một lần. |
+| KT01, KT02, KT08 | [Kết quả và ảnh](../docs/experiments/2026-12-20/mask_and_collision/ket_qua.md), [so sánh ba phương pháp](../docs/experiments/2026-12-20/background_removal/ket_qua.md), [chạy hai trò chơi](../docs/experiments/2026-12-20/gameplay/ket_qua.md). |
 
-Chạy `python -m pytest tests -q` rồi `python -m tools.run_vinh_experiments`. Dùng `python main.py --sample --mode obstacle` để thử né bằng mũi tên. Với ảnh riêng, dùng `python main.py --image anh.png --export outputs/nhan_vat`.
+Chạy `python -m pytest tests -q` rồi `python -m tools.run_mask_and_collision_checks`. Dùng `python main.py --sample --mode obstacle` để thử né bằng mũi tên. Với ảnh riêng, dùng `python main.py --image anh.png --export outputs/nhan_vat`.

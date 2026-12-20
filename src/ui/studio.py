@@ -5,11 +5,10 @@ from pathlib import Path
 
 import pygame as pg
 
-from src.paths import ASSETS
+from src.paths import UI
 
 SIZE = (1200, 768)
 STAGE = pg.Rect(24, 100, 800, 600)
-UI = ASSETS / "ui"
 INK = "#20231F"
 MUTED = "#646660"
 ACCENT = "#CE4122"

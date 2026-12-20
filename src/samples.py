@@ -3,13 +3,13 @@
 import cv2
 import numpy as np
 
-from src.paths import ASSETS
+from src.paths import MOCHI_IMAGE, MOCHI_LAYERS
 from src.preprocessing.image_input import load_image
 
 
 def mochi():
     """Nhân vật của giao diện. Mẫu áo trắng bên dưới vẫn dành cho thực nghiệm."""
-    return load_image(ASSETS / "ui" / "mochi.png")
+    return load_image(MOCHI_IMAGE)
 
 
 def mochi_parts(skeleton):
@@ -17,7 +17,7 @@ def mochi_parts(skeleton):
     from src.compositing.layers import DRAW_ORDER
     from src.rigging.parts import Part
 
-    layers = load_image(ASSETS / "ui" / "mochi_layers.png")
+    layers = load_image(MOCHI_LAYERS)
     starts = {bone["name"]: skeleton.rest[bone["start"]] for bone in skeleton.bones}
     parts = {}
     for name, layer in zip(DRAW_ORDER, np.hsplit(layers, len(DRAW_ORDER))):

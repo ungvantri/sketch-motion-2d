@@ -5,7 +5,7 @@ from functools import lru_cache
 import cv2
 
 from src.compositing.layers import alpha_over
-from src.paths import ASSETS, BACKGROUNDS
+from src.paths import BACKGROUNDS, GAME_SPRITES
 from src.preprocessing.image_input import load_image
 
 SCENES = ("valley", "sunset", "galaxy")
@@ -20,7 +20,7 @@ def backdrop(name, width, height):
 
 @lru_cache(maxsize=8)
 def _sprite(name, size):
-    image = load_image(ASSETS / "ui" / f"{name}.png")
+    image = load_image(GAME_SPRITES[name])
     return cv2.resize(image, (size, size), interpolation=cv2.INTER_AREA)
 
 

@@ -2,7 +2,7 @@
 
 from src.preprocessing.foreground import character_mask
 from src.preprocessing.normalize import denoise, fix_lighting
-from tests.helpers import draw_character, make_paper_photo
+from src.samples import draw_character, make_paper_photo
 
 
 def check_mask(mask):

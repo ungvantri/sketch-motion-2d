@@ -10,8 +10,8 @@ def soft_capsule_mask(h, w, p1, p2, radius, feather):
     Biên cắt mềm giúp hai ảnh con hòa vào nhau thay vì để lại đường cắt cứng.
     """
     m = np.zeros((h, w), np.uint8)
-    a = (int(round(p1[0])), int(round(p1[1])))
-    b = (int(round(p2[0])), int(round(p2[1])))
+    a = (round(p1[0]), round(p1[1]))
+    b = (round(p2[0]), round(p2[1]))
     cv2.line(m, a, b, 255, int(2 * radius))
     cv2.circle(m, a, int(radius), 255, -1)
     cv2.circle(m, b, int(radius), 255, -1)

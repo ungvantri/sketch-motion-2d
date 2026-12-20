@@ -2,8 +2,12 @@
 
 import math
 
-from src.motion.kinematics import (angle_diff, bone_angle, forward_kinematics,
-                                   vector_in_pixels)
+from src.motion.kinematics import (
+    angle_diff,
+    bone_angle,
+    forward_kinematics,
+    vector_in_pixels,
+)
 
 
 def test_aspect_ratio_matters():

@@ -2,7 +2,6 @@
 
 from pathlib import Path
 
-
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 ASSETS = PROJECT_ROOT / "assets"
 SAMPLES = ASSETS / "samples"
@@ -10,7 +9,20 @@ DRAWINGS = SAMPLES / "drawings"
 CHARACTERS = SAMPLES / "characters"
 MOTIONS = SAMPLES / "motions"
 BACKGROUNDS = ASSETS / "backgrounds"
+UI = ASSETS / "ui"
 GAME_ASSETS = ASSETS / "games"
+GAME_SPRITES = {
+    "mole": GAME_ASSETS / "whack_a_mole" / "mole.png",
+    "box": GAME_ASSETS / "obstacle_course" / "box.png",
+    "hit": GAME_ASSETS / "obstacle_course" / "hit.png",
+}
+MOCHI_IMAGE = CHARACTERS / "mochi.png"
+MOCHI_LAYERS = CHARACTERS / "mochi_layers.png"
+
+MODEL_DIR = ASSETS / "models"
+RTMPOSE_MODEL = MODEL_DIR / "rtmpose-m.onnx"
+WEBCAM_MODEL = MODEL_DIR / "pose_landmarker_lite.task"
+EXPERIMENTS = PROJECT_ROOT / "docs" / "experiments"
 
 PRIVATE = ASSETS / "private"
 OUTPUTS = PROJECT_ROOT / "outputs"

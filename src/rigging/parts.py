@@ -53,7 +53,7 @@ def cut_parts(rgba, skeleton, overlap=3, feather=2):
 
     # Đầu lớn của tranh hoạt hình có thể gần xương tay hơn trục đầu.
     # Giữ nguyên đường bao phía trên cổ nếu hai tay ở bên dưới.
-    neck_y = int(round(skeleton.rest["neck"][1]))
+    neck_y = round(skeleton.rest["neck"][1])
     hand_y = min(skeleton.rest[f"{name}_{s}"][1] for s in ("l", "r") for name in ("elbow", "wrist"))
     if hand_y >= neck_y and neck_y - skeleton.rest["head_top"][1] > h * 0.22:
         # Tay dang ngang có thể cao hơn cổ một phần găng hoặc tay áo.

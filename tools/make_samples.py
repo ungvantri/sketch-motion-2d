@@ -5,8 +5,8 @@ import math
 
 import cv2
 
-from src.paths import CHARACTERS, DRAWINGS, MOTIONS
 from src.app import SCENE
+from src.paths import CHARACTERS, DRAWINGS, MOTIONS
 from src.preprocessing.pipeline import prepare_image
 from src.rigging.auto_joints import suggest_joints
 from src.samples import draw_character, make_paper_photo
