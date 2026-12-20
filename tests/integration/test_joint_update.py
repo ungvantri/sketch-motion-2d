@@ -6,7 +6,7 @@ from src.compositing.layers import render_character
 from src.preprocessing.foreground import character_mask, make_rgba
 from src.rigging.parts import cut_parts
 from src.rigging.skeleton import Skeleton
-from tests.helpers import REST_JOINTS, draw_character
+from src.samples import REST_JOINTS, draw_character
 
 
 def test_moved_elbow_is_new_pivot():

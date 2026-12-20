@@ -11,14 +11,14 @@ os.environ.setdefault("SDL_AUDIODRIVER", "dummy")
 
 import pygame as pg
 
-from main import MODEL, Project
 from src.app import App, run_app
+from src.app.character_setup import Project
+from src.app.control_sources import MouseSource, PresetSource, WebcamSource
 from src.motion.tracking import PREVIEW_LANDMARKS
-from src.paths import OUTPUTS
+from src.paths import OUTPUTS, WEBCAM_MODEL
 from src.preprocessing.image_input import load_image
 from src.preprocessing.pipeline import prepare_image
 from src.samples import REST_JOINTS, draw_character, mochi
-from src.sources import MouseSource, PresetSource, WebcamSource
 from src.ui import screens
 from src.ui.display import close_display
 from src.ui.editor import DrawingCanvas
@@ -86,11 +86,11 @@ def capture(directory, path=None):
             run_app(
                 app,
                 {"mouse": MouseSource(app), "preset": PresetSource(app)},
-                webcam_factory=partial(WebcamSource, app, MODEL) if MODEL.is_file() else None,
+                webcam_factory=partial(WebcamSource, app, WEBCAM_MODEL) if WEBCAM_MODEL.is_file() else None,
             )
         app.set_mode("preview")
         with (
-            patch("src.sources.PoseTracker") as tracker,
+            patch("src.app.control_sources.PoseTracker") as tracker,
             patch("pygame.event.get", side_effect=[[], [pg.event.Event(pg.QUIT)]]),
         ):
             tracker.return_value.read.return_value = simulated_camera()
@@ -98,7 +98,7 @@ def capture(directory, path=None):
                 app,
                 {"mouse": MouseSource(app), "preset": PresetSource(app)},
                 first="webcam",
-                webcam_factory=partial(WebcamSource, app, MODEL),
+                webcam_factory=partial(WebcamSource, app, WEBCAM_MODEL),
             )
             save("webcam_simulated")
         print(directory, project.estimate.method, project.estimate.uncertain)

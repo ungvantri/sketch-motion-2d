@@ -11,8 +11,17 @@ __pycache__/
 .env
 .env.local
 
-/assets/private/
-/outputs/
+# Giữ thư mục trống trên Git. Dữ liệu riêng và ảnh xuất luôn ở máy.
+/assets/private/*
+!/assets/private/.gitkeep
+/outputs/*
+!/outputs/frames/
+!/outputs/masks/
+!/outputs/previews/
+/outputs/*/*
+!/outputs/frames/.gitkeep
+!/outputs/masks/.gitkeep
+!/outputs/previews/.gitkeep
 
 ~$*.docx
 Thumbs.db

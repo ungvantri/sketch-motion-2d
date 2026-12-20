@@ -3,12 +3,12 @@
 import cv2
 import numpy as np
 
-from src.paths import PREVIEWS, prepare_local_dirs
-from src.preprocessing.foreground import character_mask, make_rgba
-from src.rigging.skeleton import Skeleton
-from src.rigging.parts import cut_parts
 from src.compositing.layers import render_character
 from src.motion.actions import bend_elbow, wave_right_arm
+from src.paths import PREVIEWS, prepare_local_dirs
+from src.preprocessing.foreground import character_mask, make_rgba
+from src.rigging.parts import cut_parts
+from src.rigging.skeleton import Skeleton
 from src.samples import REST_JOINTS, draw_character
 
 

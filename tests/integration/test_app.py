@@ -6,12 +6,13 @@ import numpy as np
 import pytest
 
 from src.app import App, run_headless
+from src.app.control_sources import BotSource, MouseSource, PresetSource
 from src.motion.actions import load_motion
-from src.paths import CHARACTERS, MOTIONS
+from src.paths import CHARACTERS, GAME_SPRITES, MOCHI_IMAGE, MOCHI_LAYERS, MOTIONS
 from src.preprocessing.foreground import character_mask
+from src.preprocessing.image_input import load_image
 from src.rigging.auto_joints import suggest_joints
 from src.samples import draw_character
-from src.sources import BotSource, MouseSource, PresetSource
 
 
 @pytest.fixture()
@@ -43,14 +44,14 @@ def test_mouse_reaches_target_and_scores_once(app):
 
 def test_arrow_keys_move_character(app):
     src = MouseSource(app)
-    a, r0, _ = src.get(app, 0, None, {})
-    a, r1, _ = src.get(app, 0, None, {"right": 1})
+    _, r0, _ = src.get(app, 0, None, {})
+    _, r1, _ = src.get(app, 0, None, {"right": 1})
     assert r1[0] > r0[0]
 
 
 def test_bot_plays_whack_a_mole(app):
     app.set_mode("whack")
-    text, _ = run_headless(app, BotSource(app), 300)
+    run_headless(app, BotSource(app), 300)
     assert app.game.score >= 20
 
 
@@ -77,6 +78,15 @@ def test_sample_files_exist_and_load():
     assert motion["fps"] == 30 and len(motion["frames"]) == 30
     joints = json.loads((CHARACTERS / "sample_character_joints.json").read_text(encoding="utf-8"))
     assert len(joints) == 15
+
+
+def test_character_and_game_images_load_outside_project_root(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    height, width, channels = load_image(MOCHI_IMAGE).shape
+    assert channels == 4
+    assert load_image(MOCHI_LAYERS).shape == (height, 10 * width, channels)
+    for name in ("mole", "box", "hit"):
+        assert load_image(GAME_SPRITES[name]).shape[2] == 4
 
 
 def test_webcam_reports_missing_model_clearly():

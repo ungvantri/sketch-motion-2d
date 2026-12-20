@@ -13,9 +13,9 @@ import pygame as pg
 import pytest
 
 from src.app import App, run_app
+from src.app.control_sources import MouseSource, WebcamSource
 from src.motion.tracking import PoseTracker
 from src.samples import MOCHI_JOINTS, mochi
-from src.sources import MouseSource, WebcamSource
 from src.ui.display import close_display
 from src.ui.studio import SIZE, STAGE
 from src.ui.webcam import VIDEO, draw_preview
@@ -53,7 +53,7 @@ def test_mirror_image_and_leg_landmark_together():
 def test_preview_replaces_missing_points_and_dropped_frames(app):
     frame = np.zeros((240, 320, 3), np.uint8)
     points = {"elbow_r": ((0.6, 0.5), 0.95), "wrist_r": ((0.8, 0.4), 0.9)}
-    with patch("src.sources.PoseTracker") as factory:
+    with patch("src.app.control_sources.PoseTracker") as factory:
         tracker = factory.return_value
         tracker.read.side_effect = [
             (frame, points),
@@ -109,7 +109,7 @@ def test_play_pause_and_switch_closes_preview(screen, app, monkeypatch):
         yield [pg.event.Event(pg.QUIT)]
 
     monkeypatch.setattr(pg.event, "get", events().__next__)
-    with patch("src.sources.PoseTracker") as factory:
+    with patch("src.app.control_sources.PoseTracker") as factory:
         tracker = factory.return_value
         tracker.read.return_value = frame, {}
         run_app(app, {"mouse": MouseSource(app)}, webcam_factory=lambda: WebcamSource(app, "test"))

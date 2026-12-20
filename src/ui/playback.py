@@ -4,6 +4,7 @@ import cv2
 import pygame as pg
 
 from src.app import MODES
+from src.paths import BACKGROUNDS
 from src.ui import display
 from src.ui.scenery import SCENES
 from src.ui.studio import (
@@ -62,7 +63,7 @@ def _panel(ui, app, current, names, paused, source=None):
         if ui.zone(key, r) or app.scene == key:
             box(s, r.inflate(8, 8), ACCENT, 4)
             box(s, r.inflate(4, 4), BG, 3)
-        s.blit(image(f"../backgrounds/{key}.png", r.size), r)
+        s.blit(image(BACKGROUNDS / f"{key}.png", r.size), r)
     ui.button("edit", (892, 642, 154, 54), "Sửa khớp", "rig", "outline", size=16)
     ui.button("restart", (1056, 642, 46, 54), symbol="restart", kind="outline")
     ui.button("pause", (1110, 642, 46, 54), symbol="play" if paused else "pause", kind="primary")

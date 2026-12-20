@@ -1,11 +1,11 @@
 """KT04: giữ khuỷu ở (160,100), xoay cẳng tay dài 40 px từ hướng phải lên trên."""
 
+import cv2
 import numpy as np
 
 from src.motion.kinematics import forward_kinematics
 from src.warping.affine import apply_to_point, part_matrix
 from src.warping.resampling import warp_inverse
-import cv2
 
 
 def test_wrist_moves_to_expected_position():

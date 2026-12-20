@@ -2,12 +2,10 @@
 
 import resvg_py
 
-from src.paths import ASSETS, BACKGROUNDS
-from tools.mochi import character_layers, place
-from tools.sketchbook import LOGO, cover, landscape
-from tools.ui_icons import PATHS, icon_svg
-
-UI = ASSETS / "ui"
+from src.paths import BACKGROUNDS, GAME_SPRITES, MOCHI_IMAGE, MOCHI_LAYERS, UI
+from tools.art.mochi import character_layers, place
+from tools.art.sketchbook import LOGO, cover, landscape
+from tools.art.ui_icons import PATHS, icon_svg
 
 
 def render(path, width, height, art, scale=1):
@@ -21,9 +19,9 @@ def render(path, width, height, art, scale=1):
 
 def render_mochi():
     stack = character_layers()
-    render(UI / "mochi.png", 400, 500, "".join(stack))
+    render(MOCHI_IMAGE, 400, 500, "".join(stack))
     atlas = "".join(place(art, 400 * i, 0) for i, art in enumerate(stack))
-    render(UI / "mochi_layers.png", 400 * len(stack), 500, atlas)
+    render(MOCHI_LAYERS, 400 * len(stack), 500, atlas)
 
 
 def main():
@@ -44,7 +42,7 @@ def main():
     for scene in ("galaxy", "valley", "sunset"):
         render(BACKGROUNDS / f"{scene}.png", 800, 600, landscape(scene))
     render(
-        UI / "mole.png",
+        GAME_SPRITES["mole"],
         80,
         80,
         """
@@ -66,7 +64,7 @@ def main():
     )
     for name, fill, band in (("box", "#ffa13a", "#ffe36a"), ("hit", "#c93427", "#ff9a82")):
         render(
-            UI / f"{name}.png",
+            GAME_SPRITES[name],
             60,
             60,
             f"""

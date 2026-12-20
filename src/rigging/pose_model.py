@@ -7,11 +7,11 @@ from functools import lru_cache
 import cv2
 import numpy as np
 
-from src.paths import ASSETS
+from src.paths import RTMPOSE_MODEL
 from src.rigging.auto_joints import suggest_joints
 from src.samples import REST_JOINTS
 
-MODEL = ASSETS / "models" / "rtmpose-m.onnx"
+MODEL = RTMPOSE_MODEL
 logger = logging.getLogger(__name__)
 # COCO có 17 điểm. Đổi hai bên theo vị trí vai trên ảnh để khớp quy ước bộ xương.
 LIMBS = ("shoulder", "elbow", "wrist", "hip", "knee", "ankle")

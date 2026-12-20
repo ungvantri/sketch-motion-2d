@@ -3,7 +3,7 @@
 import math
 import random
 
-from tools.mochi import INK, RED, place, sprint
+from tools.art.mochi import INK, RED, place, sprint
 
 LOGO = f"""
 <g transform="translate(3,6) skewX(-10)" fill="{RED}">

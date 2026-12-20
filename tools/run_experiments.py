@@ -17,28 +17,32 @@ import cv2
 import numpy as np
 
 from src.app import App
+from src.app.control_sources import BotSource, PresetSource
 from src.compositing.layers import alpha_over, render_character
 from src.motion.kinematics import angle_diff, bone_angle, forward_kinematics
 from src.motion.mapping import AngleHolder, landmarks_to_angles
 from src.motion.tracking import Smoother
-from src.paths import PROJECT_ROOT
+from src.paths import EXPERIMENTS, PROJECT_ROOT
 from src.preprocessing.foreground import character_mask, make_bgra, make_rgba
 from src.preprocessing.normalize import denoise, fix_lighting
 from src.rigging.auto_joints import suggest_joints
 from src.rigging.parts import cut_parts
 from src.rigging.skeleton import Skeleton
-from src.samples import REST_JOINTS, character_ground_truth, draw_character, make_paper_photo
-from src.sources import BotSource, PresetSource
+from src.samples import (
+    REST_JOINTS,
+    character_ground_truth,
+    draw_character,
+    make_paper_photo,
+)
 from src.warping.affine import part_matrix, warp_part
 
 DATE = date.today().isoformat()
-OUT = PROJECT_ROOT / "docs" / "experiments"
 RESULTS = {}
 
 
 # ---------------------------------------------------------------- tiện ích
-def folder(code):
-    d = OUT / f"{DATE}_{code}_kiem-thu-tu-dong"
+def experiment_folder(name):
+    d = EXPERIMENTS / DATE / name
     d.mkdir(parents=True, exist_ok=True)
     return d
 
@@ -56,11 +60,12 @@ def iou(a, b):
 
 
 def env_line():
-    cpu = "?"
+    cpu = platform.processor() or platform.machine()
     try:
-        cpu = next(l.split(":")[1].strip() for l in open("/proc/cpuinfo") if "model name" in l)
-    except Exception:
-        cpu = platform.processor() or platform.machine()
+        with open("/proc/cpuinfo", encoding="utf-8", errors="replace") as info:
+            cpu = next((line.partition(":")[2].strip() for line in info if line.startswith("model name")), cpu)
+    except OSError:
+        pass  # Windows không có /proc/cpuinfo.
     return (f"Python {platform.python_version()}, NumPy {np.__version__}, OpenCV {cv2.__version__}; "
             f"CPU: {cpu}; {os.cpu_count()} luồng; hệ điều hành {platform.system()}")
 
@@ -122,7 +127,7 @@ def exp_foreground():
     hard = make_paper_photo(draw_character(ink=(110, 110, 110)), seed=0, shadow=0.4)
     panel = np.hstack([label(hard, "Bong manh, but chi nhat")] + [
         label(cv2.cvtColor(fn(hard), cv2.COLOR_GRAY2BGR), n) for n, fn in zip(("M1", "M2", "M3"), methods.values())])
-    d = folder("KT01")
+    d = experiment_folder("background_removal")
     cv2.imwrite(str(d / "so_sanh_tach_nen.png"), panel)
     obs = table(["Bộ dữ liệu", "Phương pháp", "IoU trung bình", "Áo trắng còn nguyên", "Nền và khe chân đúng"], rows)
     obs += "\n\nIoU: tỷ lệ giao trên hợp giữa mặt nạ và đáp án (1,0 là trùng khớp). Mỗi ô là trung bình 5 ảnh với nhiễu khác nhau.\n\n![So sánh](so_sanh_tach_nen.png)"
@@ -171,7 +176,7 @@ def exp_warping():
     mae = float(np.abs(seq.astype(float) - direct.astype(float)).mean())
     out = {"wrist_err_max": max(errs), "wrist_err_mean": float(np.mean(errs)), "sharp_orig": sharp(canvas),
            "sharp_direct": sharp(direct), "sharp_seq": sharp(seq), "mae": mae, "steps": steps}
-    d = folder("KT04")
+    d = experiment_folder("arm_rotation")
     cv2.imwrite(str(d / "xoay_lien_tiep.png"), np.hstack([label(canvas, "Anh goc"), label(direct, "Xoay 1 lan tu anh goc"),
                                                           label(seq, f"Xoay {steps} lan lien tiep")]))
     obs = (f"**(a) Vị trí cổ tay**: xoay ảnh con quanh điểm neo ở 25 góc từ -180° đến 180° (bước 15°), tìm chấm đỏ trong ảnh kết quả "
@@ -224,7 +229,7 @@ def exp_compositing():
         res[ov] = {"rest_diff": float(diff), "elbow_holes": holes, "arm_iou": q}
         rows.append([ov, f"{diff:.4f}", holes, f"{q:.3f}"])
         crops.append(label(cv2.resize(frame[90:240, 230:380], None, fx=2.5, fy=2.5, interpolation=cv2.INTER_NEAREST), f"overlap={ov}"))
-    d = folder("KT03_KT06")
+    d = experiment_folder("character_compositing")
     cv2.imwrite(str(d / "khuyu_gap_90_do.png"), np.hstack(crops))
     obs = ("Thay đổi tham số `overlap` (số pixel vùng cắt kéo dài qua khớp) và quan sát tư thế gốc cùng tư thế gập khuỷu 90°. "
            "IoU dùng riêng alpha > 128 của hai lớp tay từ x = 240 px. Cách đo trước đây dùng cả vùng nhân vật nên lẫn mép quần.\n\n" +
@@ -260,7 +265,6 @@ def exp_smoothing():
     skel = Skeleton(REST_JOINTS)
     full = {"shoulder_r": (0.6, 0.4), "elbow_r": (0.7, 0.4), "wrist_r": (0.75, 0.25)}
     true_a, _ = landmarks_to_angles(full, 640, 480)
-    base_j, _ = skel.pose(true_a)
 
     def forearm_dir(angles):
         j, _ = skel.pose(angles)
@@ -278,7 +282,7 @@ def exp_smoothing():
            "Bỏ xương (đi theo xương cha)": abs(angle_diff(forearm_dir(a_none), ref)),
            "Giữ góc cũ tối đa 10 khung (thiết kế hiện tại)": abs(angle_diff(forearm_dir(a_hold), ref))}
     res["dropout_dev_deg"] = dev
-    d = folder("KT05")
+    d = experiment_folder("wrist_tracking")
     obs = ("**(a) Làm mượt hàm mũ** (mô phỏng): điểm đứng yên với nhiễu Gaussian độ lệch chuẩn 0,01 (bằng 6,4 px trên ảnh rộng 640 px), 600 khung; "
            "sau đó điểm nhảy 0,1 (64 px) và đo số khung để đạt 90% bước nhảy.\n\n" +
            table(["alpha", "Độ rung (px)", "Độ trễ (khung)", "Độ trễ (ms ở 30 FPS)"], rows) +
@@ -314,7 +318,7 @@ def exp_performance():
         app.step(a, r, v)
 
     def old_frame():                                             # cách cũ: biến dạng và trộn trên TOÀN khung
-        a, r, v = src.get(app, 1.0, None, {})
+        a, r, _ = src.get(app, 1.0, None, {})
         j, dl = app.skel.pose(a, r)
         frame = app.bg.copy()
         for b in app.skel.bones:
@@ -328,7 +332,7 @@ def exp_performance():
            "cut_ms": timeit(lambda: cut_parts(rgba, app.skel), 5),
            "joints_ms": timeit(lambda: suggest_joints(mask), 20)}
     res["fps"] = 1000 / res["frame_ms"]
-    d = folder("HIEU_NANG")
+    d = experiment_folder("performance")
     obs = table(["Khâu", "Thời gian (ms)", "Ghi chú"], [
         ["Một khung hình hoạt họa (phân tích tư thế, biến dạng 10 ảnh con, ghép lớp, game), cảnh 800x600", f"{res['frame_ms']:.1f}", f"tương đương {res['fps']:.0f} khung/giây (chưa tính thu webcam, nhận diện tư thế và hiển thị)"],
         ["Cách cũ: biến dạng và trộn trên toàn khung 800x600", f"{res['frame_old_ms']:.1f}", f"chậm hơn {res['frame_old_ms'] / res['frame_ms']:.0f} lần"],
@@ -358,7 +362,7 @@ def exp_joints():
         except ValueError as err:
             res[name] = {"error": str(err)}
             rows.append([name, "lỗi", str(err)])
-    d = folder("KHOP_TU_DONG")
+    d = experiment_folder("joint_estimation")
     write_md(d / "ket_qua.md", "KHỚP TỰ ĐỘNG", "Độ chính xác của gợi ý khớp", "Nhân vật mẫu dang tay, 3 điều kiện ảnh",
              "`python -m tools.run_experiments`", "Các khớp gợi ý lệch ít để người dùng chỉ cần chỉnh nhẹ.",
              table(["Dữ liệu", "Sai số trung bình (px)", "Sai số lớn nhất (px)"], rows),
@@ -376,6 +380,7 @@ def exp_games():
     os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
     os.environ.setdefault("SDL_AUDIODRIVER", "dummy")
     import pygame
+
     from src.ui.display import show
     pygame.init()
     screen = pygame.display.set_mode((800, 600))
@@ -391,7 +396,7 @@ def exp_games():
                 shots.append(cv2.cvtColor(np.transpose(pygame.surfarray.array3d(screen), (1, 0, 2)), cv2.COLOR_RGB2BGR))
         res[mode] = ({"score": app.game.score, "frames": frames} if mode == "whack"
                      else {"dodged": app.game.score, "hits": app.game.hits, "frames": frames})
-    d = folder("GAME")
+    d = experiment_folder("gameplay")
     cv2.imwrite(str(d / "man_hinh_game.png"), np.hstack(shots))
     obs = (f"Người chơi tự động (bot) có tốc độ tay hữu hạn (22 px/khung) chơi {res['whack']['frames']} khung (20 giây ở 30 FPS) ở game đập chuột "
            f"và {res['obstacle']['frames']} khung (30 giây) ở game vượt chướng ngại vật.\n\n" +
@@ -406,7 +411,7 @@ def exp_games():
 
 def run_tests():
     r = subprocess.run([sys.executable, "-X", "utf8", "-m", "pytest", "tests", "-q", "-p", "no:cacheprovider"],
-                       capture_output=True, encoding="utf-8", cwd=PROJECT_ROOT)
+                       capture_output=True, encoding="utf-8", cwd=PROJECT_ROOT, check=False)
     if r.returncode:
         raise RuntimeError(r.stdout + r.stderr)
     RESULTS["pytest"] = r.stdout.strip().splitlines()[-1]
@@ -416,5 +421,5 @@ if __name__ == "__main__":
     for fn in (exp_foreground, exp_warping, exp_compositing, exp_smoothing, exp_performance, exp_joints, exp_games, run_tests):
         fn()
         print("xong:", fn.__name__)
-    (OUT / "ket_qua_tong_hop.json").write_text(json.dumps(RESULTS, indent=1, ensure_ascii=False, default=float), encoding="utf-8")
+    (EXPERIMENTS / "ket_qua_tong_hop.json").write_text(json.dumps(RESULTS, indent=1, ensure_ascii=False, default=float), encoding="utf-8")
     print(json.dumps(RESULTS, indent=1, ensure_ascii=False, default=float))

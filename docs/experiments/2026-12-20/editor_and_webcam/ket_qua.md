@@ -1,6 +1,6 @@
 # Giao diện và khung xương tự động
 
-Ngày 20/12/2026, kiểm tra tự động trên máy phát triển cho phần giao diện của Nguyễn Quang Vinh và nhánh tích hợp khung xương. Đối chiếu [mục 4.2.5 và 4.3 trong báo cáo](../../report/Report.md), CN01, CN02, CN03, CN06, CN08 và KT02, KT03, KT08. Bản nguồn Markdown không có số trang cố định.
+Ngày 20/12/2026, kiểm tra tự động trên máy phát triển cho phần giao diện và tích hợp khung xương. Đối chiếu [mục 4.2.5 và 4.3 trong báo cáo](../../../report/Report.md), CN01, CN02, CN03, CN06, CN08 và KT02, KT03, KT08. Bản nguồn Markdown không có số trang cố định.
 
 ## Điều kiện và thao tác
 
@@ -11,7 +11,7 @@ Ngày 20/12/2026, kiểm tra tự động trên máy phát triển cho phần gi
 
 ## Bản cập nhật giao diện
 
-Minh họa [mèo Mochi](../../../tools/mochi.py) có một dáng chạy dùng cho [bìa sổ](../../../tools/sketchbook.py) và mười lớp vẽ riêng cho sân khấu. Phông Be Vietnam Pro hiển thị tiếng Việt. Màu cam đỏ đánh dấu thao tác chính. Vùng làm việc nằm giữa phần bên trái, bảng công cụ nằm bên phải. Cảnh thung lũng ban ngày mở mặc định.
+Minh họa [mèo Mochi](../../../../tools/art/mochi.py) có một dáng chạy dùng cho [bìa sổ](../../../../tools/art/sketchbook.py) và mười lớp vẽ riêng cho sân khấu. Phông Be Vietnam Pro hiển thị tiếng Việt. Màu cam đỏ đánh dấu thao tác chính. Vùng làm việc nằm giữa phần bên trái, bảng công cụ nằm bên phải. Cảnh thung lũng ban ngày mở mặc định.
 
 ## Kết quả
 

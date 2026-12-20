@@ -6,15 +6,15 @@ import urllib.request
 import zipfile
 
 from src.motion.tracking import MODEL_URL
-from src.paths import ASSETS
+from src.paths import MODEL_DIR, RTMPOSE_MODEL, WEBCAM_MODEL
 
 POSE_URL = (
     "https://download.openmmlab.com/mmpose/v1/projects/rtmposev1/onnx_sdk/"
     "rtmpose-m_simcc-body7_pt-body7_420e-256x192-e48f03d0_20230504.zip"
 )
 MODELS = {
-    "rtmpose-m.onnx": (POSE_URL, "5c0a4bf67953e6d2ac43ce15e77dc9d5d354ae18430a47d2c5963a7bc5683e3c"),
-    "pose_landmarker_lite.task": (
+    RTMPOSE_MODEL.name: (POSE_URL, "5c0a4bf67953e6d2ac43ce15e77dc9d5d354ae18430a47d2c5963a7bc5683e3c"),
+    WEBCAM_MODEL.name: (
         MODEL_URL,
         "59929e1d1ee95287735ddd833b19cf4ac46d29bc7afddbbf6753c459690d574a",
     ),
@@ -22,10 +22,9 @@ MODELS = {
 
 
 def main():
-    directory = ASSETS / "models"
-    directory.mkdir(parents=True, exist_ok=True)
+    MODEL_DIR.mkdir(parents=True, exist_ok=True)
     for name, (url, expected) in MODELS.items():
-        path = directory / name
+        path = MODEL_DIR / name
         if path.is_file() and hashlib.sha256(path.read_bytes()).hexdigest() == expected:
             print("Đã có", name)
             continue

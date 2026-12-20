@@ -11,9 +11,11 @@ import pytest
 
 import main
 from src.app import App, run_app
+from src.app.character_setup import edit_character
+from src.app.control_sources import MouseSource, PresetSource
 from src.preprocessing.pipeline import prepare_image
-from src.samples import MOCHI_JOINTS, mochi
-from src.sources import MouseSource, PresetSource
+from src.rigging.pose_model import JointEstimate
+from src.samples import MOCHI_JOINTS, REST_JOINTS, draw_character, mochi
 from src.ui import screens
 from src.ui.display import close_display
 from src.ui.studio import SIZE
@@ -57,7 +59,7 @@ def test_paint_color_history_and_back_from_mask(screen, monkeypatch):
         [enter],
         [enter],
     )
-    project = main._edit(screen)
+    project = edit_character(screen)
     image = project.prepared.drawing
     assert project.origin == "draw"
     assert tuple(image[90, 68]) == tuple(pg.Color(screens.COLORS[1])[:3][::-1])
@@ -66,7 +68,7 @@ def test_paint_color_history_and_back_from_mask(screen, monkeypatch):
 
 def test_hover_drag_and_reset_returns_to_initial_suggestion(screen, monkeypatch):
     p = prepare_image(mochi())
-    estimate = main.JointEstimate(MOCHI_JOINTS, "Mochi", "Mẫu", ("elbow_l",))
+    estimate = JointEstimate(MOCHI_JOINTS, "Mochi", "Mẫu", ("elbow_l",))
     changed = {**MOCHI_JOINTS, "elbow_l": (99, 236)}
     monkeypatch.setattr(pg.mouse, "get_pos", lambda: (309, 384))
     events(
@@ -231,3 +233,30 @@ def test_home_from_drawing_screen(screen, monkeypatch):
     events(monkeypatch, [click(969, 38)], [key(pg.K_m)])
     _, _, origin = screens.choose_character(screen, start=False)
     assert origin == "sample"
+
+
+def test_game_loop_switches_modes_and_only_opens_camera_on_request(monkeypatch):
+    app = App(draw_character(), REST_JOINTS)
+    seen, opened = [], []
+    e = pg.event.Event
+    events = iter([[], [e(pg.KEYDOWN, key=pg.K_2)],
+                   [e(pg.KEYDOWN, key=pg.K_3), e(pg.KEYDOWN, key=pg.K_TAB)],
+                   [e(pg.KEYDOWN, key=pg.K_TAB)], [e(pg.QUIT)]])
+    monkeypatch.setattr(pg.event, "get", lambda: next(events))
+    from src.ui import display
+    show = display.show
+
+    def check(screen, frame, text):
+        show(screen, frame, text)
+        seen.append((app.mode, text))
+
+    def missing():
+        opened.append(app.mode)
+        raise FileNotFoundError("thử thiếu mô hình")
+
+    monkeypatch.setattr(display, "show", check)
+    run_app(app, {"mouse": MouseSource(app), "preset": PresetSource(app)}, webcam_factory=missing)
+    assert [m for m, _ in seen] == ["preview", "whack", "obstacle", "obstacle"]
+    assert "Điểm" in seen[1][1] and "động tác mẫu" in seen[2][1]
+    assert "Va chạm" in seen[3][1] and "chuột" in seen[3][1]
+    assert opened == ["obstacle"]

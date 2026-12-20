@@ -1,7 +1,11 @@
 """KT02: tô lại trên ảnh xem trước thu nhỏ phải trúng đúng pixel trên ảnh làm việc."""
 
+import cv2
 import numpy as np
 
+from src.app import App
+from src.preprocessing.foreground import character_mask
+from src.samples import REST_JOINTS, draw_character
 from src.ui.editor import MaskEditor
 
 
@@ -17,3 +21,34 @@ def test_margin_is_ignored():
     editor = MaskEditor(mask, scale=0.5, dx=20, dy=10)
     assert editor.paint(5, 5, add=True) is False             # chuột ở phần lề
     assert mask.sum() == 0
+
+
+def test_kt02_restore_fingertip_and_move_with_arm():
+    drawing = draw_character()
+    cv2.line(drawing, (355, 186), (378, 186), (5, 42, 200), 4)
+    mask = character_mask(drawing)
+    mask[180:192, 374:382] = 0
+    app = App(drawing, REST_JOINTS, mask)
+    angles = {"forearm_r": -90}
+    root = REST_JOINTS["hip"]
+    app.step(angles, root, set())
+    assert app.last_alpha[102, 292] == 0
+    editor = MaskEditor(mask, 0.5, 20, 10)
+    assert editor.paint(208, 103, radius=2, previous=(206, 103))
+    assert mask[186, 376] == 255
+    app.update_mask(mask)
+    frame, _ = app.step(angles, root, set())
+    assert app.last_alpha[102, 292] == 255
+    assert frame[102, 292].tolist() == [5, 42, 200]
+    assert app.last_alpha[186, 376] == 0
+
+
+def test_restored_png_alpha_and_color_survive_rigging():
+    bgr = draw_character()
+    alpha = character_mask(bgr)
+    alpha[186, 292] = 128
+    app = App(np.dstack((bgr, alpha)), REST_JOINTS)
+    frame, _ = app.step({}, REST_JOINTS["hip"], set())
+    assert np.array_equal(app.last_alpha[:500, :400], alpha)
+    assert np.max(np.abs(frame[186, 292].astype(int) -
+                         (bgr[186, 292] * (128 / 255) + app.bg[186, 292] * (127 / 255)))) <= 1

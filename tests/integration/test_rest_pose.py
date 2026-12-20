@@ -6,7 +6,7 @@ from src.compositing.layers import alpha_over, render_character
 from src.preprocessing.foreground import character_mask, make_bgra, make_rgba
 from src.rigging.parts import cut_parts
 from src.rigging.skeleton import Skeleton
-from tests.helpers import REST_JOINTS, draw_character
+from src.samples import REST_JOINTS, draw_character
 
 
 def test_rest_pose_matches_full_image():

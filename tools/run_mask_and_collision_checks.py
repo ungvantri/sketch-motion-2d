@@ -1,19 +1,24 @@
-"""Minh chứng KT01, KT02, KT08. Chạy bằng python -m tools.run_vinh_experiments."""
+"""Minh chứng KT01, KT02, KT08. Chạy bằng python -m tools.run_mask_and_collision_checks."""
 
 import cv2
 import numpy as np
 
 from src.app import SCENE, App
+from src.app.control_sources import MouseSource
 from src.compositing.layers import alpha_over
 from src.preprocessing.foreground import character_mask, make_bgra
 from src.preprocessing.image_input import save_image
 from src.preprocessing.normalize import denoise, fix_lighting
 from src.preprocessing.pipeline import prepare_image
 from src.rigging.auto_joints import suggest_joints
-from src.samples import REST_JOINTS, character_ground_truth, draw_character, make_paper_photo
-from src.sources import MouseSource
+from src.samples import (
+    REST_JOINTS,
+    character_ground_truth,
+    draw_character,
+    make_paper_photo,
+)
 from src.ui.editor import MaskEditor
-from tools.run_experiments import DATE, OUT, env_line, iou
+from tools.run_experiments import DATE, env_line, experiment_folder, iou
 
 
 def foreground(folder):
@@ -90,8 +95,7 @@ def obstacles(folder):
 
 
 def main():
-    folder = OUT / f"{DATE}_KT01_KT02_KT08_nguyen-quang-vinh"
-    folder.mkdir(parents=True, exist_ok=True)
+    folder = experiment_folder("mask_and_collision")
     rows, before_count, count = foreground(folder)
     rgb = fingertip(folder)
     scores = obstacles(folder)
@@ -99,9 +103,9 @@ def main():
 
 | Nội dung | Ghi nhận |
 | --- | --- |
-| Ca kiểm tra | KT01, KT02, KT08 của Nguyễn Quang Vinh, kiểm thử tự động ngày {DATE} |
+| Ca kiểm tra | KT01, KT02, KT08, kiểm thử tự động ngày {DATE} |
 | Môi trường | {env_line()} |
-| Tái hiện | Chạy `python -m tools.run_vinh_experiments` từ thư mục gốc. Xem thêm [kiểm thử tích hợp](../../../tests/integration/test_vinh.py). |
+| Tái hiện | Chạy `python -m tools.run_mask_and_collision_checks` từ thư mục gốc. Xem thêm [sửa mặt nạ](../../../../tests/integration/test_mask_editing.py) và [va chạm](../../../../tests/integration/test_obstacle_collisions.py). |
 | Dữ liệu | Nhân vật mẫu 400 × 500 px, cảnh 800 × 600 px. Ảnh giấy và thao tác điều khiển đều được mô phỏng. |
 
 ## KT01. Áo trắng và khe chân
