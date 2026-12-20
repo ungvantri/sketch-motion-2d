@@ -114,6 +114,7 @@ Dùng các đường dẫn trong [src/paths.py](src/paths.py) để mở dữ li
 
 ## Báo cáo
 
+- [Báo cáo phần việc của Nguyễn Quang Vinh](docs/report/bao_cao_nguyen_quang_vinh.md) tổng hợp phần nhập ảnh, tách nền, giao diện, trò né vật cản và kết quả tích hợp khung xương.
 - [Report.md](docs/report/Report.md) là bản nguồn để cập nhật nội dung.
 - [report_md.docx](docs/report/report_md.docx) là bản Word trước lần cập nhật Markdown ngày 20/12/2026.
 - [Report.docx](docs/report/Report.docx) là bản Word gốc cần giữ nguyên.
