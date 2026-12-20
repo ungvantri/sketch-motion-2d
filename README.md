@@ -43,6 +43,13 @@ Dùng `Enter` để sang bước tiếp theo, `Backspace` để quay lại, `F1`
 
 ## Nhận khớp trên máy
 
+[Tra cứu từng thư mục và tệp nguồn](docs/report/bao_cao_nguyen_quang_vinh.md#ma-nguon) · [Thử mô hình và đọc kết quả JSON](docs/report/bao_cao_nguyen_quang_vinh.md#chay-thu)
+
+| Muốn kiểm tra | Tệp mô hình | Mã xử lý |
+| --- | --- | --- |
+| Khớp trên hình vẽ | `assets/models/rtmpose-m.onnx` | [RTMPose-M](src/rigging/pose_model.py) lấy 12 trong 17 mốc. Ứng dụng tính thêm 3 điểm để tạo 15 khớp và [10 xương](src/rigging/skeleton.py). |
+| Tư thế người qua webcam | `assets/models/pose_landmarker_lite.task` | [MediaPipe Pose Landmarker Lite](src/motion/tracking.py) trả 33 mốc. [WebcamSource](src/sources.py) chọn tối đa 17 mốc để [vẽ lên video](src/ui/webcam.py), trong đó 8 mốc dùng để [điều khiển tay, thân và hông](src/motion/mapping.py). |
+
 - **Ảnh tĩnh** dùng [RTMPose-M](https://github.com/open-mmlab/mmpose/blob/main/configs/body_2d_keypoint/rtmpose/README.md) qua ONNX Runtime trên CPU. Nên chọn ảnh một nhân vật toàn thân, tương phản với nền. Hệ thống lấy 12 điểm tay và chân, tính thêm hông giữa, cổ và đỉnh đầu cho 10 xương. Xem [mã nhận diện](src/rigging/pose_model.py).
 - **Khi khó nhận diện**, ứng dụng hiển thị nguồn **Mặt nạ** hoặc **Khung mẫu** để người dùng chỉnh tay. Mochi dùng bộ khớp và các lớp vẽ sẵn. Muốn thử mô hình trên hình riêng, chọn **Mở hình vẽ**.
 - **Webcam** dùng [MediaPipe Pose Landmarker Lite](https://developers.google.com/edge/mediapipe/solutions/vision/pose_landmarker/python). Chọn nguồn Webcam hoặc chạy `python main.py --sample --source webcam`. Camera chỉ mở khi chọn nguồn này. [Góc trên bên phải](docs/experiments/2026-12-20_UI_nguyen-quang-vinh/webcam_simulated.png) hiển thị ảnh lật gương và xương theo tư thế của bạn. Nếu chưa rõ tư thế, hãy lùi lại để camera thấy đủ tay chân. Phím cách dừng cả chuyển động lẫn hình xem trước. Đổi sang Chuột hoặc Mẫu để tắt camera. Nếu mở thất bại, ứng dụng thông báo và chuyển về chuột.
@@ -114,7 +121,7 @@ Dùng các đường dẫn trong [src/paths.py](src/paths.py) để mở dữ li
 
 ## Báo cáo
 
-- [Báo cáo phần việc của Nguyễn Quang Vinh](docs/report/bao_cao_nguyen_quang_vinh.md) tổng hợp phần nhập ảnh, tách nền, giao diện, trò né vật cản và kết quả tích hợp khung xương.
+- [Báo cáo kỹ thuật của Nguyễn Quang Vinh](docs/report/bao_cao_nguyen_quang_vinh.md) giải thích hai mô hình, luồng từ khớp đến chuyển động và vai trò của từng tệp nguồn.
 - [Report.md](docs/report/Report.md) là bản nguồn để cập nhật nội dung.
 - [report_md.docx](docs/report/report_md.docx) là bản Word trước lần cập nhật Markdown ngày 20/12/2026.
 - [Report.docx](docs/report/Report.docx) là bản Word gốc cần giữ nguyên.

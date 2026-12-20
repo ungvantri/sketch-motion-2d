@@ -603,7 +603,15 @@ Ba phép đối chiếu giúp phân biệt lỗi ở các khâu. Đầu tiên, g
 
 ### 4.1.1. Cài đặt hệ thống
 
-SketchMotion được cài đặt bằng Python với NumPy, OpenCV và PyGame. Nhánh ảnh tĩnh dùng [RTMPose-M](https://github.com/open-mmlab/mmpose/blob/main/configs/body_2d_keypoint/rtmpose/README.md) qua ONNX Runtime trên CPU. Nhánh webcam dùng tác vụ Pose Landmarker của MediaPipe [\[9\]](#tl-9), chạy trên khung hình webcam và trả về 33 điểm mốc kèm độ tin cậy. Mã nguồn được tổ chức theo sáu khâu ở mục 3.3 như Bảng 4.1. Ý tưởng tách nền (coi nét vẽ như bức tường rồi đổ nước từ viền phụ), ma trận biến đổi quanh điểm neo, động học thuận và nghịch, làm mượt, hòa trộn alpha và thứ tự lớp do nhóm tự cài đặt. Ngưỡng Otsu, đổ nước (floodFill), lọc và warpAffine dùng hàm của OpenCV; riêng ánh xạ ngược với nội suy song tuyến tính được nhóm viết lại bằng NumPy để đối chiếu và giải thích.
+SketchMotion được cài đặt bằng Python với NumPy, OpenCV và PyGame. Hệ thống dùng hai mô hình đã huấn luyện sẵn. [Trình tải](../../tools/download_models.py) kiểm tra SHA-256 và lưu cả hai tệp vào `assets/models/`. Sau bước tải, chương trình xử lý ảnh và video trên máy.
+
+**Dựng tư thế gốc từ hình vẽ.** [`Project.detect()`](../../main.py) chuyển ảnh màu và mặt nạ đã chỉnh cho [`src/rigging/pose_model.py`](../../src/rigging/pose_model.py). Tệp này nạp [RTMPose-M](https://github.com/open-mmlab/mmpose/blob/main/configs/body_2d_keypoint/rtmpose/README.md) từ `rtmpose-m.onnx` bằng ONNX Runtime trên CPU. Từ 17 mốc dự đoán, ứng dụng giữ 12 mốc ở các chi và tính thêm tâm hông, cổ và đỉnh đầu. Sau khi người dùng chỉnh 15 khớp, [`Skeleton`](../../src/rigging/skeleton.py) xác định chiều dài và hướng gốc của 10 xương. Chế độ mẫu Mochi dùng bộ khớp đã đặt sẵn trong [`src/samples.py`](../../src/samples.py).
+
+**Đo chuyển động của người chơi.** [`src/motion/tracking.py`](../../src/motion/tracking.py) nạp `pose_landmarker_lite.task` bằng MediaPipe Pose Landmarker Lite [\[9\]](#tl-9) và theo dõi một người trong chế độ video. Trong 33 mốc đầu ra, ứng dụng chọn tối đa 17 mốc để [vẽ xương lên ảnh lật gương](../../src/ui/webcam.py). [`WebcamSource.get()`](../../src/sources.py) lọc và làm mượt 8 mốc gồm hai vai, hai khuỷu, hai cổ tay và hai hông. [`mapping.py`](../../src/motion/mapping.py) tính góc tay, độ nghiêng thân và độ dịch ngang của hông. Các mốc gối và cổ chân hiện chỉ phục vụ hình xem trước.
+
+**Ghép chuyển động với nhân vật.** [`App.step()`](../../src/app.py) áp các góc vừa tính lên cây xương của hình vẽ. Chẳng hạn, khi người chơi gập khuỷu, hướng cẳng tay lấy từ webcam còn chiều dài cẳng tay và điểm neo lấy từ nhân vật. Bản đồ [thư mục, tệp nguồn và hàm xử lý](bao_cao_nguyen_quang_vinh.md#ma-nguon) cho phép tra cứu từng khâu của Bảng 4.1. [Hướng dẫn chạy thử](bao_cao_nguyen_quang_vinh.md#chay-thu) chỉ cách kiểm tra nguồn khớp trong dữ liệu xuất.
+
+Nhóm cài đặt quy trình tách nền từ viền phụ, ma trận biến đổi quanh điểm neo, động học thuận và nghịch, làm mượt, hòa trộn alpha và thứ tự lớp. Ngưỡng Otsu, đổ nước (`floodFill`), lọc và `warpAffine` dùng hàm của OpenCV. Nhóm viết thêm bản ánh xạ ngược với nội suy song tuyến tính bằng NumPy để đối chiếu.
 
 <a id="bang-41"></a>
 
