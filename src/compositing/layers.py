@@ -1,8 +1,11 @@
 """Ghép các ảnh con đã biến đổi thành một khung hình."""
 
+import cv2
 import numpy as np
 
 from src.warping.affine import part_matrix, warp_part_roi
+
+ALPHA_THRESHOLD = 10
 
 # Thứ tự vẽ từ SAU ra TRƯỚC (vẽ sau thì nằm đè lên trên)
 DRAW_ORDER = ["shin_l", "shin_r", "thigh_l", "thigh_r", "torso", "head",
@@ -38,14 +41,14 @@ def render_character(parts, skeleton, joints, deltas, background):
         layer, x0, y0 = warped
         ys, xs = slice(y0, y0 + layer.shape[0]), slice(x0, x0 + layer.shape[1])
         frame[ys, xs] = alpha_over(frame[ys, xs], layer)
-        union[ys, xs] = np.maximum(union[ys, xs], layer[:, :, 3])
+        # Alpha tổng hợp theo đúng thứ tự ghép màu. Hai lớp mờ cộng dồn độ phủ.
+        region = union[ys, xs]
+        opacity = layer[..., 3]
+        region[:] = opacity + cv2.multiply(region, 255 - opacity, scale=1 / 255)
     return frame, union
 
 
-def character_bbox(alpha, threshold=10):
+def character_bbox(alpha, threshold=ALPHA_THRESHOLD):
     """Hộp bao (x, y, rộng, cao) của vùng nhân vật; None nếu không có gì."""
-    ys, xs = np.nonzero(alpha > threshold)
-    if len(xs) == 0:
-        return None
-    return (int(xs.min()), int(ys.min()),
-            int(xs.max() - xs.min() + 1), int(ys.max() - ys.min() + 1))
+    box = cv2.boundingRect(cv2.compare(alpha, threshold, cv2.CMP_GT))
+    return box if box[2] else None

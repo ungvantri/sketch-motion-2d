@@ -27,3 +27,11 @@ def test_suggest_on_shadowed_photo():
 def test_empty_mask_raises():
     with pytest.raises(ValueError):
         suggest_joints(np.zeros((500, 400), np.uint8))
+
+
+def test_broken_leg_contours_request_manual_edit():
+    mask = np.zeros((90, 80), np.uint8)
+    mask[10, :] = mask[11:50, 35:45] = 255
+    mask[50, :15] = mask[50, 65:] = mask[85, 40] = 255
+    with pytest.raises(ValueError):
+        suggest_joints(mask)

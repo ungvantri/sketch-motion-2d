@@ -16,11 +16,14 @@ def bilinear_sample(img, x, y):
     h, w = img.shape[:2]
     x0, y0 = int(np.floor(x)), int(np.floor(y))
     x1, y1 = x0 + 1, y0 + 1
-    if x0 < 0 or y0 < 0 or x1 >= w or y1 >= h:
-        return np.zeros(img.shape[2], float)    # ngoài ảnh -> trong suốt
+    def pixel(col, row):
+        if 0 <= col < w and 0 <= row < h:
+            return img[row, col]
+        return np.zeros(img.shape[2], float)
+
     fx, fy = x - x0, y - y0
-    return ((1 - fx) * (1 - fy) * img[y0, x0] + fx * (1 - fy) * img[y0, x1]
-            + (1 - fx) * fy * img[y1, x0] + fx * fy * img[y1, x1])
+    return ((1 - fx) * (1 - fy) * pixel(x0, y0) + fx * (1 - fy) * pixel(x1, y0)
+            + (1 - fx) * fy * pixel(x0, y1) + fx * fy * pixel(x1, y1))
 
 
 def warp_inverse(part, matrix, out_w, out_h):

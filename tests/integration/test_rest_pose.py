@@ -3,7 +3,7 @@
 import numpy as np
 
 from src.compositing.layers import alpha_over, render_character
-from src.preprocessing.foreground import character_mask, make_rgba
+from src.preprocessing.foreground import character_mask, make_bgra, make_rgba
 from src.rigging.parts import cut_parts
 from src.rigging.skeleton import Skeleton
 from tests.helpers import REST_JOINTS, draw_character
@@ -20,7 +20,7 @@ def test_rest_pose_matches_full_image():
     bg = np.full(drawing.shape, (60, 40, 40), np.uint8)
     joints, deltas = skel.pose()
     rebuilt, _ = render_character(parts, skel, joints, deltas, bg)
-    expected = alpha_over(bg, rgba)
+    expected = alpha_over(bg, make_bgra(drawing, mask))
 
     diff = np.abs(rebuilt.astype(int) - expected.astype(int)).mean(axis=2)
     inside = mask > 0

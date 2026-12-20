@@ -8,8 +8,18 @@ import os
 LANDMARKS = {12: "shoulder_r", 14: "elbow_r", 16: "wrist_r", 24: "hip_r",
              11: "shoulder_l", 13: "elbow_l", 15: "wrist_l", 23: "hip_l"}
 
+# Các điểm bổ sung chỉ dùng cho hình xem trước, không đổi cách điều khiển nhân vật.
+PREVIEW_LANDMARKS = {
+    **LANDMARKS,
+    0: "nose",
+    19: "index_l", 20: "index_r",
+    25: "knee_l", 26: "knee_r",
+    27: "ankle_l", 28: "ankle_r",
+    31: "toe_l", 32: "toe_r",
+}
+
 MODEL_URL = ("https://storage.googleapis.com/mediapipe-models/pose_landmarker/"
-             "pose_landmarker_lite/float16/latest/pose_landmarker_lite.task")
+             "pose_landmarker_lite/float16/1/pose_landmarker_lite.task")
 
 
 class Smoother:
@@ -50,12 +60,12 @@ class PoseTracker:
     """
 
     def __init__(self, model_path, camera_index=0):
+        if not os.path.isfile(model_path):
+            raise FileNotFoundError(f"Chưa có mô hình tư thế: {model_path}\nTải từ: {MODEL_URL}")
         import cv2
         import mediapipe as mp
         from mediapipe.tasks.python import BaseOptions, vision
 
-        if not os.path.exists(model_path):
-            raise FileNotFoundError(f"Chưa có mô hình tư thế: {model_path}\nTải từ: {MODEL_URL}")
         self.cv2, self.mp = cv2, mp
         options = vision.PoseLandmarkerOptions(
             base_options=BaseOptions(model_asset_path=str(model_path)),
@@ -63,6 +73,7 @@ class PoseTracker:
         self.landmarker = vision.PoseLandmarker.create_from_options(options)
         self.cap = cv2.VideoCapture(camera_index)
         if not self.cap.isOpened():
+            self.close()
             raise RuntimeError("Không mở được webcam.")
         self.t_ms = 0
 
@@ -82,7 +93,7 @@ class PoseTracker:
         points = {}
         if result.pose_landmarks:
             lm = result.pose_landmarks[0]
-            for i, name in LANDMARKS.items():
+            for i, name in PREVIEW_LANDMARKS.items():
                 vis = lm[i].visibility if lm[i].visibility is not None else 1.0
                 points[name] = ((1.0 - lm[i].x, lm[i].y), vis)
         return self.cv2.flip(frame, 1), points

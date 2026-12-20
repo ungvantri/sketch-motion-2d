@@ -1,5 +1,9 @@
 # Mẫu ghi thực nghiệm
 
+Xem [kết quả tổng hợp](ket_qua_tong_hop.json) và [KT01, KT02, KT08 của Nguyễn Quang Vinh](2026-12-20_KT01_KT02_KT08_nguyen-quang-vinh/ket_qua.md). Chạy `python -m tools.run_experiments` và `python -m tools.run_vinh_experiments` từ thư mục gốc. Thư mục minh chứng dùng ngày chạy trên máy. Chạy lại cùng ngày sẽ cập nhật kết quả của ngày đó.
+
+Xem thêm [giao diện, nhận khớp và kiểm tra mô hình](2026-12-20_UI_nguyen-quang-vinh/ket_qua.md).
+
 Mỗi lần kiểm tra, tạo thư mục theo dạng `YYYY-MM-DD_KTxx_ten-nguoi-thu/` tại đây. Chép mẫu bên dưới vào `ket_qua.md`, đặt ảnh minh họa đã chọn cùng thư mục và liên kết bằng đường dẫn tương đối.
 
 ## Thông tin lần chạy

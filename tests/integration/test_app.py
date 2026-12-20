@@ -80,7 +80,6 @@ def test_sample_files_exist_and_load():
 
 
 def test_webcam_reports_missing_model_clearly():
-    pytest.importorskip("mediapipe")
     from src.motion.tracking import PoseTracker
     with pytest.raises(FileNotFoundError):
         PoseTracker("khong_co_file.task")

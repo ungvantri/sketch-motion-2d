@@ -28,12 +28,13 @@ def apply_to_point(matrix, point):
 
 
 def warp_part(part_bgra, matrix, out_w, out_h):
-    """Biến dạng ảnh con (BGRA) lên khung đích. Ngoài ảnh -> trong suốt."""
-    return cv2.warpAffine(
-        part_bgra, matrix, (out_w, out_h),
-        flags=cv2.INTER_LINEAR,                 # nội suy song tuyến tính
-        borderMode=cv2.BORDER_CONSTANT,
-        borderValue=(0, 0, 0, 0))
+    """Nội suy màu đã nhân alpha để nền trong suốt không lem vào nét vẽ."""
+    src = part_bgra.astype(np.float32)
+    src[..., :3] *= src[..., 3:] / 255
+    out = cv2.warpAffine(src, matrix, (out_w, out_h), flags=cv2.INTER_LINEAR,
+                         borderMode=cv2.BORDER_CONSTANT, borderValue=(0, 0, 0, 0))
+    out[..., :3] *= 255 / np.maximum(out[..., 3:], 1e-6)
+    return np.clip(np.rint(out), 0, 255).astype(np.uint8)
 
 
 def warp_part_roi(part_bgra, matrix, out_w, out_h):
@@ -44,7 +45,7 @@ def warp_part_roi(part_bgra, matrix, out_w, out_h):
     hoặc None nếu ảnh con nằm hoàn toàn ngoài khung.
     """
     h, w = part_bgra.shape[:2]
-    corners = np.array([[0, 0], [w, 0], [w, h], [0, h]], float)
+    corners = np.array([[-1, -1], [w, -1], [w, h], [-1, h]], float)
     moved = corners @ matrix[:, :2].T + matrix[:, 2]            # 4 góc sau biến đổi
     x0 = max(int(np.floor(moved[:, 0].min())), 0)
     y0 = max(int(np.floor(moved[:, 1].min())), 0)
@@ -54,6 +55,5 @@ def warp_part_roi(part_bgra, matrix, out_w, out_h):
         return None
     shifted = matrix.copy()
     shifted[:, 2] -= (x0, y0)                                    # dời gốc tọa độ về góc vùng
-    roi = cv2.warpAffine(part_bgra, shifted, (x1 - x0, y1 - y0), flags=cv2.INTER_LINEAR,
-                         borderMode=cv2.BORDER_CONSTANT, borderValue=(0, 0, 0, 0))
+    roi = warp_part(part_bgra, shifted, x1 - x0, y1 - y0)
     return roi, x0, y0

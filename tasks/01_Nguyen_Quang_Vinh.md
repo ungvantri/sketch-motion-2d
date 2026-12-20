@@ -6,28 +6,42 @@
 
 Vinh phụ trách ảnh đầu vào và màn hình PyGame. Phần xử lý ảnh cần tự cài đặt và giải thích gồm chuẩn hóa ảnh, khử nhiễu, hiệu chỉnh độ sáng, phân vùng nền và tạo mặt nạ.
 
+**Đối chiếu ngày 20/12/2026.** Dấu chọn ghi nhận phần đã cài đặt, kiểm tra trên dữ liệu mẫu và bàn giao trong thư mục dự án. Chưa gửi qua kênh liên lạc bên ngoài. Ngưỡng và luật điểm dưới đây là cấu hình thử để nhóm xác nhận. Chưa đo với webcam hoặc ảnh giấy thật.
+
 ## 1. Xử lý ảnh đầu vào
 
-- [ ] Cho phép vẽ trực tiếp, mở ảnh số hoặc ảnh chụp giấy. Đổi kích thước có nội suy, giữ tỷ lệ và lưu hệ số thu phóng cùng độ dời của ảnh.
-- [ ] Với ảnh chụp, xử lý nhiễu và ánh sáng không đều khi cần. Đối chiếu với ảnh gốc để phát hiện nét mảnh bị mất.
-- [ ] Tách nhân vật khỏi nền, phân biệt vùng trắng nằm trong đường viền với nền giấy. Kết hợp mặt nạ với kênh alpha gốc để tạo ảnh RGBA.
-- [ ] Cho phép tô lại hoặc xóa vùng trên mặt nạ. Quy đổi con trỏ về tọa độ ảnh làm việc và bỏ qua thao tác ở phần lề.
+- [x] Cho phép vẽ trực tiếp, mở ảnh số hoặc ảnh chụp giấy. Đổi kích thước có nội suy, giữ tỷ lệ và lưu hệ số thu phóng cùng độ dời của ảnh.
+- [x] Với ảnh chụp, xử lý nhiễu và ánh sáng không đều khi cần. Đối chiếu với ảnh gốc để phát hiện nét mảnh bị mất.
+- [x] Tách nhân vật khỏi nền, phân biệt vùng trắng nằm trong đường viền với nền giấy. Kết hợp mặt nạ với kênh alpha gốc để tạo ảnh RGBA.
+- [x] Cho phép tô lại hoặc xóa vùng trên mặt nạ. Quy đổi con trỏ về tọa độ ảnh làm việc và bỏ qua thao tác ở phần lề.
 
 ## 2. Hiển thị và trò chơi vượt chướng ngại vật
 
-- [ ] Phụ trách vòng lặp PyGame, chuyển giữa chế độ xem thử và hai trò chơi. Hiển thị khung hình, điểm và trạng thái do từng trò cung cấp.
-- [ ] Cài đặt trò vượt chướng ngại vật. Dùng vùng nhân vật sau biến đổi để xét va chạm, phân biệt né thành công với va chạm và cập nhật điểm theo luật nhóm thống nhất.
+- [x] Phụ trách vòng lặp PyGame, chuyển giữa chế độ xem thử và hai trò chơi. Hiển thị khung hình, điểm và trạng thái do từng trò cung cấp. Khi chọn webcam, hiển thị [ảnh và xương](../src/ui/webcam.py) ở góc trên bên phải. Cho phép quay về màn hình chọn nhân vật cả khi đang chơi và khi [tạm dừng](../docs/experiments/2026-12-20_UI_nguyen-quang-vinh/paused.png).
+- [x] Cài đặt trò vượt chướng ngại vật. Dùng vùng nhân vật sau biến đổi để xét va chạm, phân biệt né thành công với va chạm và cập nhật điểm theo luật nhóm thống nhất.
 
 ## 3. Bàn giao và tích hợp
 
-- [ ] Gửi sớm cho [Trí](03_Ung_Van_Tri.md) ảnh nhân vật dang tay, mặt nạ và thông tin đổi tọa độ. Khi sửa mặt nạ, gửi lại dữ liệu để Trí cập nhật các ảnh con.
-- [ ] Cung cấp cho [Huân](02_Nguyen_Minh_Huan.md) và Trí kích thước vùng hiển thị và quy ước tọa độ. Nhận từ Trí khung hình đã ghép, vùng nhân vật và kết quả trò đập chuột của cùng khung hình.
+- [x] Gửi sớm cho [Trí](03_Ung_Van_Tri.md) ảnh nhân vật dang tay, mặt nạ và thông tin đổi tọa độ. Khi sửa mặt nạ, gửi lại dữ liệu để Trí cập nhật các ảnh con.
+- [x] Cung cấp cho [Huân](02_Nguyen_Minh_Huan.md) và Trí kích thước vùng hiển thị và quy ước tọa độ. Nhận từ Trí khung hình đã ghép, vùng nhân vật và kết quả trò đập chuột của cùng khung hình.
 
 ## 4. Kiểm tra và minh chứng
 
-- [ ] Đặt nhân vật mặc áo trắng lên nền tối. Áo phải còn nguyên và nền phải hiện qua khe giữa hai chân.
-- [ ] Thu nhỏ ảnh xem trước rồi tô lại đầu ngón tay. Kiểm tra vị trí được sửa và xác nhận nét vẽ còn nguyên khi tay chuyển động.
-- [ ] Dịch nhân vật sang bên để né vật cản. Kiểm tra vùng va chạm đi cùng hình đang hiển thị và điểm được cập nhật đúng lượt.
-- [ ] Lưu ảnh gốc, ảnh sau tiền xử lý, mặt nạ và ảnh RGBA. Viết phần thực nghiệm về tách nền, nêu một trường hợp khó và cách xử lý.
+- [x] Đặt nhân vật mặc áo trắng lên nền tối. Áo phải còn nguyên và nền phải hiện qua khe giữa hai chân.
+- [x] Thu nhỏ ảnh xem trước rồi tô lại đầu ngón tay. Kiểm tra vị trí được sửa và xác nhận nét vẽ còn nguyên khi tay chuyển động.
+- [x] Dịch nhân vật sang bên để né vật cản. Kiểm tra vùng va chạm đi cùng hình đang hiển thị và điểm được cập nhật đúng lượt.
+- [x] Lưu ảnh gốc, ảnh sau tiền xử lý, mặt nạ và ảnh RGBA. Viết phần thực nghiệm về tách nền, nêu một trường hợp khó và cách xử lý.
 
 Đối chiếu [Hình 2.1](../docs/report/Report.md#hinh-21), [Bảng 3.2](../docs/report/Report.md#bang-32) và [Bảng 3.3](../docs/report/Report.md#bang-33).
+
+## 5. Tệp bàn giao và cách kiểm tra
+
+| Hạng mục | Tệp và kết quả |
+| --- | --- |
+| CN01, CN02 | [Quy trình xử lý](../src/preprocessing/pipeline.py), [giao diện](../src/ui/screens.py), [kiểm thử](../tests/unit/test_preprocessing.py). So sánh ảnh bằng Tab, sửa vùng giữ bằng hai nút chuột. |
+| Tích hợp với Trí và Huân | [Ảnh dang tay](../assets/samples/drawings/sample_character.png), [mặt nạ](../assets/samples/characters/sample_character_mask.png), [RGBA](../assets/samples/characters/sample_character_rgba.png), [khớp](../assets/samples/characters/sample_character_joints.json), [phép đổi](../assets/samples/characters/sample_character_transform.json) và [quy ước dữ liệu](../README.md#ban-giao). |
+| Giao diện và nhận khớp | [Minh họa Mochi](../tools/mochi.py), [bố cục](../src/ui/studio.py), [sân khấu](../src/ui/playback.py), [nhận khớp ảnh tĩnh](../src/rigging/pose_model.py), [minh chứng](../docs/experiments/2026-12-20_UI_nguyen-quang-vinh/ket_qua.md). |
+| CN06, CN08 | [Vòng lặp](../src/app.py), [va chạm](../src/games/obstacle_course.py), [kiểm thử tích hợp](../tests/integration/test_vinh.py). Dùng alpha > 10/255. Mỗi vật né được cộng một điểm, mỗi vật chạm tăng bộ đếm một lần. |
+| KT01, KT02, KT08 | [Kết quả và ảnh](../docs/experiments/2026-12-20_KT01_KT02_KT08_nguyen-quang-vinh/ket_qua.md), [so sánh ba phương pháp](../docs/experiments/2026-12-20_KT01_kiem-thu-tu-dong/ket_qua.md), [chạy hai trò chơi](../docs/experiments/2026-12-20_GAME_kiem-thu-tu-dong/ket_qua.md). |
+
+Chạy `python -m pytest tests -q` rồi `python -m tools.run_vinh_experiments`. Dùng `python main.py --sample --mode obstacle` để thử né bằng mũi tên. Với ảnh riêng, dùng `python main.py --image anh.png --export outputs/nhan_vat`.

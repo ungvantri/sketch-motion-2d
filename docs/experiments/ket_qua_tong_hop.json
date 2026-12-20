@@ -10,7 +10,7 @@
    "shirt": 1.0,
    "gap": 1.0
   },
-  "Ảnh sạch, mực đậm|M3. Lọc trung vị + chia nền sáng + Otsu + đổ nước": {
+  "Ảnh sạch, mực đậm|M3. Chia nền sáng + trung vị bảo vệ nét + Otsu + đổ nước": {
    "iou": 0.9988604637912368,
    "shirt": 1.0,
    "gap": 1.0
@@ -25,7 +25,7 @@
    "shirt": 1.0,
    "gap": 1.0
   },
-  "Ảnh chụp có bóng đổ + nhiễu, mực đậm|M3. Lọc trung vị + chia nền sáng + Otsu + đổ nước": {
+  "Ảnh chụp có bóng đổ + nhiễu, mực đậm|M3. Chia nền sáng + trung vị bảo vệ nét + Otsu + đổ nước": {
    "iou": 0.9988604637912368,
    "shirt": 1.0,
    "gap": 1.0
@@ -40,7 +40,7 @@
    "shirt": 1.0,
    "gap": 1.0
   },
-  "Ảnh chụp có bóng đổ + nhiễu, bút chì nhạt|M3. Lọc trung vị + chia nền sáng + Otsu + đổ nước": {
+  "Ảnh chụp có bóng đổ + nhiễu, bút chì nhạt|M3. Chia nền sáng + trung vị bảo vệ nét + Otsu + đổ nước": {
    "iou": 0.968092986154635,
    "shirt": 1.0,
    "gap": 1.0
@@ -51,16 +51,16 @@
    "gap": 0.0
   },
   "Bóng đổ rất mạnh (tối còn 40%) + nhiễu, bút chì nhạt|M2. Otsu + đổ nước, ảnh thô": {
-   "iou": 0.05194333760205254,
-   "shirt": 0.5971819196428572,
-   "gap": 0.4
+   "iou": 0.2985137474543015,
+   "shirt": 1.0,
+   "gap": 0.0
   },
-  "Bóng đổ rất mạnh (tối còn 40%) + nhiễu, bút chì nhạt|M3. Lọc trung vị + chia nền sáng + Otsu + đổ nước": {
+  "Bóng đổ rất mạnh (tối còn 40%) + nhiễu, bút chì nhạt|M3. Chia nền sáng + trung vị bảo vệ nét + Otsu + đổ nước": {
    "iou": 0.9683493818016068,
    "shirt": 1.0,
    "gap": 1.0
   },
-  "_conclusion": "Đạt với M3 ở cả 4 bộ dữ liệu: IoU từ 0.968 và áo trắng còn nguyên. M2 (không tiền xử lý) ngang M3 khi bóng nhẹ nhưng hỏng khi bóng rất mạnh (IoU 0.052). Ngược lại, M3 kém M2 0.031 IoU ở bút chì nhạt với bóng vừa vì nét mảnh bị mất khi chia nền sáng. M1 mất toàn bộ áo trắng trên ảnh sạch (IoU 0.773) và hỏng khi có bóng đổ (IoU thấp nhất 0.194). Vì vậy tiền xử lý nên là tùy chọn (bật bằng `--photo`), dùng khi ảnh chụp có bóng nặng."
+  "_conclusion": "Đạt với M3 ở cả 4 bộ dữ liệu: IoU từ 0.968 và áo trắng còn nguyên. M2 (không tiền xử lý) ngang M3 khi bóng nhẹ nhưng hỏng khi bóng rất mạnh (IoU 0.299). M3 kém M2 0.031 IoU ở bút chì nhạt với bóng vừa. M1 mất toàn bộ áo trắng trên ảnh sạch (IoU 0.773) và hỏng khi có bóng đổ (IoU thấp nhất 0.194). Vì vậy tiền xử lý nên là tùy chọn (bật bằng `--photo`), dùng khi ảnh chụp có bóng nặng."
  },
  "KT04": {
   "wrist_err_max": 0.3012701892219525,
@@ -73,24 +73,24 @@
  },
  "KT03_KT06": {
   "0": {
-   "rest_diff": 5.2138345064736455,
+   "rest_diff": 0.0007599289466434887,
    "elbow_holes": 0,
-   "arm_iou": 0.814936847885777
+   "arm_iou": 0.9024896265560166
   },
   "3": {
-   "rest_diff": 1.7701024954166786,
+   "rest_diff": 0.0008929165123060995,
    "elbow_holes": 0,
-   "arm_iou": 0.874507874015748
+   "arm_iou": 0.9198651452282157
   },
   "6": {
-   "rest_diff": 0.29268663379973975,
+   "rest_diff": 0.0010639005253008842,
    "elbow_holes": 0,
-   "arm_iou": 0.773344835022644
+   "arm_iou": 0.9152628892291985
   },
   "10": {
    "rest_diff": 0.0008929165123060995,
    "elbow_holes": 0,
-   "arm_iou": 0.7295597484276729
+   "arm_iou": 0.8696493349455865
   }
  },
  "KT05": {
@@ -121,12 +121,12 @@
   }
  },
  "HIEU_NANG": {
-  "frame_ms": 3.2519857749997527,
-  "frame_old_ms": 119.63288575000206,
-  "mask_ms": 0.8634882499961805,
-  "cut_ms": 14.82262660001652,
-  "joints_ms": 2.3889541500011546,
-  "fps": 307.50442012621534
+  "frame_ms": 8.077373000123771,
+  "frame_old_ms": 353.2782299997052,
+  "mask_ms": 0.9031499997945502,
+  "cut_ms": 14.824680000310764,
+  "joints_ms": 2.0468949995120056,
+  "fps": 123.8026274117435
  },
  "KHOP_TU_DONG": {
   "Ảnh sạch": {
@@ -156,5 +156,5 @@
    "frames": 900
   }
  },
- "pytest": "46 passed, 1 warning in 4.10s"
+ "pytest": "72 passed in 9.49s"
 }

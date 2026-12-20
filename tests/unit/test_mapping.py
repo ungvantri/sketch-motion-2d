@@ -62,6 +62,10 @@ def test_ik_unreachable_points_straight_at_target():
     assert abs(up) < 1 and abs(fo) < 1
 
 
+def test_ik_coincident_shoulder_and_elbow():
+    assert two_bone_ik((0, 0), (0, 10), 0, 10) == (90, 90)
+
+
 def test_angle_holder_keeps_angle_briefly_then_releases():
     from src.motion.mapping import AngleHolder
     h = AngleHolder(max_hold=3)

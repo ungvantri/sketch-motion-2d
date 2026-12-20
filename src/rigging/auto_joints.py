@@ -44,12 +44,12 @@ def suggest_joints(mask):
 
     # 3. Đáy thân = hàng đầu tiên phía dưới dải tay có KHE giữa hai chân (2 đoạn)
     crotch = None
-    for y in range(a1 + 1, y1 + 1):
+    for y in range(a1 + 6, y1 + 1):
         runs = [r for r in _runs(on[y]) if r[1] - r[0] >= 3]
         if len(runs) >= 2:
             crotch = y
             break
-    if crotch is None:
+    if crotch is None or crotch <= a1 + 5 or crotch >= y1:
         raise ValueError("Không thấy khe giữa hai chân; hãy kéo khớp bằng tay.")
 
     torso_w = np.median(span[a1 + 5: max(a1 + 6, crotch - 10)])  # bề ngang thân
@@ -58,6 +58,8 @@ def suggest_joints(mask):
     knee_y = (hip_y + ankle_y) / 2
 
     legs = [r for r in _runs(on[min(crotch + 10, y1)]) if r[1] - r[0] >= 3]
+    if len(legs) < 2 or torso_w <= 0:
+        raise ValueError("Không xác định được thân và hai chân. Hãy chỉnh lại khớp.")
     lx, rx = [(a + b) / 2 for a, b in (legs[0], legs[-1])]       # tâm hai chân
 
     sh_l, sh_r = cx - torso_w / 2, cx + torso_w / 2
