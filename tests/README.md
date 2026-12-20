@@ -1,6 +1,12 @@
 # Các ca kiểm tra SketchMotion
 
-Các ca dưới đây lấy từ [Bảng 3.3](../docs/report/Report.md#bang-33). Chọn mã KT để mở tệp Python tương ứng. Hiện mỗi tệp chỉ mô tả kết quả mong đợi, chưa có kiểm thử tự động hoặc kết quả thực nghiệm.
+Các ca dưới đây lấy từ [Bảng 3.3](../docs/report/Report.md#bang-33). Chạy `python -m pytest tests -q` để kiểm tra toàn bộ. Các ca PyGame dùng trình điều khiển SDL giả lập. Kiểm thử thiếu mô hình chỉ xác minh thông báo lỗi, chưa đo khả năng đọc webcam thật.
+
+[Kiểm thử giao diện](integration/test_studio.py) bao gồm nhập ảnh từ các nút trên bìa, đổi kích thước, kiểm tra tọa độ chuột trên sân khấu, quay lại bản vẽ, đặt lại khớp, tạm dừng và đổi phông. [Kiểm thử nhận xương](integration/test_pose_model.py) kiểm tra quy ước tọa độ, điểm chưa chắc chắn, thiếu trọng số và dữ liệu xuất. Ca chạy ONNX thật tự bỏ qua khi thiếu tệp. Chạy `python -m tools.download_models` để có đủ trọng số.
+
+[Kiểm thử webcam](integration/test_webcam_preview.py) dùng bộ đọc giả lập để đối chiếu ảnh lật gương với vị trí xương, tỷ lệ khung hình, điểm bị che, mất tín hiệu và chuyển nguồn.
+
+Phần Vinh có thêm [kiểm thử tiền xử lý](unit/test_preprocessing.py), [kiểm thử tích hợp KT01, KT02, KT08](integration/test_vinh.py) và [ảnh minh chứng](../docs/experiments/2026-12-20_KT01_KT02_KT08_nguyen-quang-vinh/ket_qua.md). Dùng `python -m tools.run_vinh_experiments` để đo lại.
 
 - [unit/](unit/) dành cho một phép xử lý hoặc một quy tắc trò chơi với dữ liệu mẫu.
 - [integration/](integration/) dành cho các ca có dữ liệu đi qua nhiều mô-đun.

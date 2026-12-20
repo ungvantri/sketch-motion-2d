@@ -1,6 +1,7 @@
 numpy>=1.26
-opencv-python>=4.8
+opencv-contrib-python>=4.8
 pygame>=2.5
 pytest>=8.0
-# Chỉ cần khi dùng webcam (cần thêm tệp mô hình, xem README):
+onnxruntime>=1.18
+# Chỉ cần khi dùng webcam
 mediapipe>=0.10

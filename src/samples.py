@@ -3,6 +3,38 @@
 import cv2
 import numpy as np
 
+from src.paths import ASSETS
+from src.preprocessing.image_input import load_image
+
+
+def mochi():
+    """Nhân vật của giao diện. Mẫu áo trắng bên dưới vẫn dành cho thực nghiệm."""
+    return load_image(ASSETS / "ui" / "mochi.png")
+
+
+def mochi_parts(skeleton):
+    """Tách mười lớp gốc của minh họa, giữ phần bị che ở tư thế dang tay."""
+    from src.compositing.layers import DRAW_ORDER
+    from src.rigging.parts import Part
+
+    layers = load_image(ASSETS / "ui" / "mochi_layers.png")
+    starts = {bone["name"]: skeleton.rest[bone["start"]] for bone in skeleton.bones}
+    parts = {}
+    for name, layer in zip(DRAW_ORDER, np.hsplit(layers, len(DRAW_ORDER))):
+        x, y, w, h = cv2.boundingRect(layer[..., 3])
+        crop = layer[y:y+h, x:x+w].copy()
+        parts[name] = Part(crop, (x, y), tuple(starts[name] - (x, y)))
+    return parts
+
+
+MOCHI_JOINTS = {
+    "hip": (200, 314), "neck": (200, 221), "head_top": (200, 86),
+    "shoulder_l": (151, 236), "elbow_l": (105, 236), "wrist_l": (54, 236),
+    "shoulder_r": (249, 236), "elbow_r": (295, 236), "wrist_r": (346, 236),
+    "hip_l": (176, 314), "knee_l": (176, 369), "ankle_l": (176, 425),
+    "hip_r": (224, 314), "knee_r": (224, 369), "ankle_r": (224, 425),
+}
+
 # Vị trí khớp của nhân vật dang tay (_l/_r theo ẢNH)
 REST_JOINTS = {
     "hip": (200, 300), "neck": (200, 168), "head_top": (200, 95),

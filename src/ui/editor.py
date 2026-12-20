@@ -28,8 +28,8 @@ class DrawingCanvas:
     def __init__(self, w, h):
         self.img = np.full((h, w, 3), 255, np.uint8)
 
-    def stroke(self, p0, p1, thickness=4):
-        cv2.line(self.img, p0, p1, (20, 20, 20), thickness, cv2.LINE_AA)
+    def stroke(self, p0, p1, thickness=4, color=(20, 20, 20)):
+        cv2.line(self.img, p0, p1, color, thickness, cv2.LINE_AA)
 
     def clear(self):
         self.img[:] = 255
@@ -38,21 +38,34 @@ class DrawingCanvas:
 class MaskEditor:
     """Ảnh xem trước thường khác kích thước ảnh làm việc, nên phải đổi tọa độ chuột."""
 
-    def __init__(self, mask, scale, dx, dy):
+    def __init__(self, mask, scale, dx, dy, bounds=None, alpha=None):
         self.mask = mask
         self.scale, self.dx, self.dy = scale, dx, dy    # cùng phép đổi ở resize_keep_ratio
+        self.bounds = bounds or (0, 0, mask.shape[1], mask.shape[0])
+        self.alpha = alpha
 
     def screen_to_image(self, sx, sy):
         """Tọa độ trên màn hình -> tọa độ ảnh làm việc: ((x - dx) / s, (y - dy) / s)."""
         return (sx - self.dx) / self.scale, (sy - self.dy) / self.scale
 
-    def paint(self, sx, sy, radius=5, add=True):
-        """Tô (add=True) hoặc xóa (add=False) một chấm tròn. Ngoài ảnh thì bỏ qua."""
+    def _point(self, sx, sy):
         x, y = self.screen_to_image(sx, sy)
-        h, w = self.mask.shape
-        if not (0 <= x < w and 0 <= y < h):             # chuột nằm ở phần lề
+        left, top, w, h = self.bounds
+        if left <= x < left + w and top <= y < top + h:
+            return int(x) - left, int(y) - top
+        return None
+
+    def paint(self, sx, sy, radius=5, add=True, previous=None):
+        """Nối các điểm chuột liên tiếp. Chặn cả tâm và mép cọ ở lề ảnh nguồn."""
+        end = self._point(sx, sy)
+        if end is None:
             return False
-        cv2.circle(self.mask, (int(x), int(y)), radius, 255 if add else 0, -1)
+        start = self._point(*previous) if previous is not None else None
+        left, top, w, h = self.bounds
+        roi = self.mask[top:top + h, left:left + w]
+        cv2.line(roi, start or end, end, 255 if add else 0, max(1, 2 * radius))
+        if add and self.alpha is not None:
+            self.mask[self.alpha == 0] = 0
         return True
 
 

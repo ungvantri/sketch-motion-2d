@@ -48,9 +48,11 @@ def two_bone_ik(shoulder, target, len_upper, len_fore, side="r"):
     side="r": khuỷu gập xuống dưới khi tay đưa sang phải; side="l": tương tự cho tay trái.
     """
     dx, dy = target[0] - shoulder[0], target[1] - shoulder[1]
+    base = math.atan2(dy, dx)
+    if min(len_upper, len_fore) == 0:  # hai khớp bị kéo trùng nhau
+        return math.degrees(base), math.degrees(base)
     d = math.hypot(dx, dy)
     d = max(abs(len_upper - len_fore) + 1e-6, min(len_upper + len_fore - 1e-6, d))
-    base = math.atan2(dy, dx)
     cos_a = (len_upper ** 2 + d ** 2 - len_fore ** 2) / (2 * len_upper * d)
     a = math.acos(max(-1.0, min(1.0, cos_a)))
     upper = base + (a if side == "r" else -a)

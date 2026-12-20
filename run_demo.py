@@ -9,7 +9,7 @@ from src.rigging.skeleton import Skeleton
 from src.rigging.parts import cut_parts
 from src.compositing.layers import render_character
 from src.motion.actions import bend_elbow, wave_right_arm
-from tests.helpers import REST_JOINTS, draw_character
+from src.samples import REST_JOINTS, draw_character
 
 
 def label(img, text):

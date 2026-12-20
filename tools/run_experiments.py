@@ -11,26 +11,27 @@ import platform
 import subprocess
 import sys
 import time
+from datetime import date
 
 import cv2
 import numpy as np
 
-from src.app import App, run_headless
+from src.app import App
 from src.compositing.layers import alpha_over, render_character
 from src.motion.kinematics import angle_diff, bone_angle, forward_kinematics
 from src.motion.mapping import AngleHolder, landmarks_to_angles
 from src.motion.tracking import Smoother
 from src.paths import PROJECT_ROOT
-from src.preprocessing.foreground import character_mask, make_rgba, stroke_mask
+from src.preprocessing.foreground import character_mask, make_bgra, make_rgba
 from src.preprocessing.normalize import denoise, fix_lighting
 from src.rigging.auto_joints import suggest_joints
 from src.rigging.parts import cut_parts
 from src.rigging.skeleton import Skeleton
-from src.samples import REST_JOINTS, character_ground_truth, draw_character, make_background, make_paper_photo
+from src.samples import REST_JOINTS, character_ground_truth, draw_character, make_paper_photo
 from src.sources import BotSource, PresetSource
 from src.warping.affine import part_matrix, warp_part
 
-DATE = "2026-12-19"
+DATE = date.today().isoformat()
 OUT = PROJECT_ROOT / "docs" / "experiments"
 RESULTS = {}
 
@@ -104,7 +105,7 @@ def exp_foreground():
         "M1. Ngưỡng màu đơn giản (khác màu giấy là nhân vật)":
             lambda im: np.where(cv2.cvtColor(im, cv2.COLOR_BGR2GRAY) < 240, 255, 0).astype(np.uint8),
         "M2. Otsu + đổ nước, ảnh thô": lambda im: character_mask(im),
-        "M3. Lọc trung vị + chia nền sáng + Otsu + đổ nước": lambda im: character_mask(denoise(fix_lighting(im))),
+        "M3. Chia nền sáng + trung vị bảo vệ nét + Otsu + đổ nước": lambda im: character_mask(denoise(fix_lighting(im))),
     }
     rows, res = [], {}
     for dname, make in datasets.items():
@@ -126,13 +127,11 @@ def exp_foreground():
     obs = table(["Bộ dữ liệu", "Phương pháp", "IoU trung bình", "Áo trắng còn nguyên", "Nền và khe chân đúng"], rows)
     obs += "\n\nIoU: tỷ lệ giao trên hợp giữa mặt nạ và đáp án (1,0 là trùng khớp). Mỗi ô là trung bình 5 ảnh với nhiễu khác nhau.\n\n![So sánh](so_sanh_tach_nen.png)"
     names = list(datasets)
-    m1, m2, m3 = (lambda n: [res[f"{ds}|{n}"]["iou"] for ds in names])(list(methods)[0]), \
-                 (lambda n: [res[f"{ds}|{n}"]["iou"] for ds in names])(list(methods)[1]), \
-                 (lambda n: [res[f"{ds}|{n}"]["iou"] for ds in names])(list(methods)[2])
+    m1, m2, m3 = [[res[f"{ds}|{method}"]["iou"] for ds in names] for method in methods]
     loss = float(min(np.array(m3) - np.array(m2)))
     concl = (f"Đạt với M3 ở cả {len(names)} bộ dữ liệu: IoU từ {min(m3):.3f} và áo trắng còn nguyên. "
              f"M2 (không tiền xử lý) ngang M3 khi bóng nhẹ nhưng hỏng khi bóng rất mạnh (IoU {m2[-1]:.3f}). "
-             + (f"Ngược lại, M3 kém M2 {abs(loss):.3f} IoU ở bút chì nhạt với bóng vừa vì nét mảnh bị mất khi chia nền sáng. " if loss < -0.001 else "")
+             + (f"M3 kém M2 {abs(loss):.3f} IoU ở bút chì nhạt với bóng vừa. " if loss < -0.001 else "")
              + f"M1 mất toàn bộ áo trắng trên ảnh sạch (IoU {m1[0]:.3f}) và hỏng khi có bóng đổ (IoU thấp nhất {min(m1):.3f}). "
              "Vì vậy tiền xử lý nên là tùy chọn (bật bằng `--photo`), dùng khi ảnh chụp có bóng nặng.")
     write_md(d / "ket_qua.md", "KT01", "Tách nền và giữ vùng áo trắng", "Nhân vật mẫu 400x500, áo trắng trên giấy trắng, 4 bộ dữ liệu x 5 ảnh",
@@ -147,8 +146,8 @@ def exp_warping():
     # (a) sai số vị trí cổ tay sau biến dạng so với công thức FK, đo từ ẢNH
     part = np.zeros((20, 70, 4), np.uint8)
     part[:, :, 0], part[:, :, 3] = 200, 255                      # dải xanh đục
-    cv2.circle(part, (60, 10), 3, (0, 0, 255, 255), -1)          # chấm đỏ đánh dấu cổ tay
     anchor, wrist_local, elbow, L = (10, 10), (60, 10), (160, 100), 50
+    cv2.circle(part, wrist_local, 3, (0, 0, 255, 255), -1)         # chấm đỏ đánh dấu cổ tay
     errs = []
     for ang in range(-180, 181, 15):
         M = part_matrix(anchor, elbow, ang)
@@ -207,7 +206,7 @@ def exp_compositing():
     rgba = make_rgba(drawing, mask)
     skel = Skeleton(REST_JOINTS)
     bg = np.full(drawing.shape, (60, 40, 40), np.uint8)
-    expected = alpha_over(bg, rgba)
+    expected = alpha_over(bg, make_bgra(drawing, mask))
     ideal = ideal_arm(*drawing.shape[:2])
     rows, crops, res = [], [], {}
     for ov in (0, 3, 6, 10):
@@ -217,24 +216,27 @@ def exp_compositing():
         diff = np.abs(rebuilt.astype(int) - expected.astype(int)).mean(axis=2)[mask > 0].mean()
         j, dl = skel.pose({"forearm_r": -90})
         frame, union = render_character(parts, skel, j, dl, bg)
-        region = np.where(np.arange(union.shape[1])[None, :] >= 240, union, 0) > 128
+        # Đo đúng hai lớp tay. Cắt cả nửa phải khung hình sẽ tính nhầm mép quần.
+        arm_parts = {name: parts[name] for name in ("upper_arm_r", "forearm_r")}
+        _, arm = render_character(arm_parts, skel, j, dl, bg)
         holes = int(((union < 128)[186 - 8:186 + 9, 292 - 8:292 + 9] * (np.hypot(*np.mgrid[-8:9, -8:9]) <= 8)).sum())
-        q = iou(region, ideal)
+        q = iou(arm[:, 240:] > 128, ideal[:, 240:])
         res[ov] = {"rest_diff": float(diff), "elbow_holes": holes, "arm_iou": q}
-        rows.append([ov, f"{diff:.2f}", holes, f"{q:.3f}"])
+        rows.append([ov, f"{diff:.4f}", holes, f"{q:.3f}"])
         crops.append(label(cv2.resize(frame[90:240, 230:380], None, fx=2.5, fy=2.5, interpolation=cv2.INTER_NEAREST), f"overlap={ov}"))
     d = folder("KT03_KT06")
     cv2.imwrite(str(d / "khuyu_gap_90_do.png"), np.hstack(crops))
-    obs = ("Thay đổi tham số `overlap` (số pixel vùng cắt kéo dài qua khớp) và quan sát tư thế gốc cùng tư thế gập khuỷu 90°.\n\n" +
-           table(["overlap (px)", "Sai khác tư thế gốc (mức xám/pixel)", "Pixel hở nền tại khuỷu (vùng 17x17)", "IoU của tay với hình đáp án"], rows) +
+    obs = ("Thay đổi tham số `overlap` (số pixel vùng cắt kéo dài qua khớp) và quan sát tư thế gốc cùng tư thế gập khuỷu 90°. "
+           "IoU dùng riêng alpha > 128 của hai lớp tay từ x = 240 px. Cách đo trước đây dùng cả vùng nhân vật nên lẫn mép quần.\n\n" +
+           table(["overlap (px)", "Sai khác tư thế gốc (mức xám/pixel)", "Pixel hở nền tại khuỷu (bán kính 8 px)", "IoU của tay với hình đáp án"], rows) +
            "\n\n![Khuỷu gập 90 độ](khuyu_gap_90_do.png)")
     write_md(d / "ket_qua.md", "KT03 và KT06", "Ghép lại tư thế gốc và gập khuỷu", "Nhân vật mẫu, 10 ảnh con, gập cẳng tay phải lên 90°",
              "`python -m tools.run_experiments`", "Tư thế gốc khớp ảnh toàn thân; gập khuỷu không để hở nền ở khớp.", obs,
              (f"Không đo được pixel hở nền tại khuỷu ở cả bốn giá trị overlap (chỉ đo ở góc gập 90°, một khớp). "
-              f"Sai khác ở tư thế gốc giảm khi overlap tăng ({res[0]['rest_diff']:.2f} ở overlap 0 so với {res[10]['rest_diff']:.4f} ở overlap 10) "
-              f"vì biên cắt mờ của hai ảnh con chồng lên nhau tạo vệt mờ khi overlap nhỏ. Ngược lại, hình dạng tay sau khi gập khớp đáp án nhất "
-              f"ở overlap {max(res, key=lambda k: res[k]['arm_iou'])} (IoU {max(v['arm_iou'] for v in res.values()):.3f}) vì overlap lớn để lại đoạn thừa "
-              f"phía sau khuỷu. Chọn overlap = 3 là thỏa hiệp: sai khác tư thế gốc {res[3]['rest_diff']:.2f} mức xám (dưới ngưỡng 3 của test)."))
+              f"Ở tư thế gốc, sai khác lớn nhất là {max(v['rest_diff'] for v in res.values()):.3f} mức xám. "
+              f"Điểm ảnh ngoài vùng phủ được gán cho đoạn xương gần nhất. Khi gập, IoU cao nhất "
+              f"ở overlap {max(res, key=lambda k: res[k]['arm_iou'])} ({max(v['arm_iou'] for v in res.values()):.3f}). "
+              f"Với tham số thử nghiệm overlap = 3, IoU đạt {res[3]['arm_iou']:.3f}."))
     RESULTS["KT03_KT06"] = res
     return res
 
@@ -396,15 +398,17 @@ def exp_games():
            table(["Game", "Kết quả của bot"], [["Đập chuột", f"{res['whack']['score']} điểm"],
                                                ["Vượt chướng ngại vật", f"né {res['obstacle']['dodged']} vật cản, va chạm {res['obstacle']['hits']} lần"]]) +
            "\n\nBot chỉ để kiểm thử vòng lặp ứng dụng khi không có người chơi, không phản ánh khả năng của người chơi thật.\n\n![Màn hình game](man_hinh_game.png)")
-    write_md(d / "ket_qua.md", "GAME", "Chạy tích hợp hai trò chơi", "Nhân vật mẫu, bot tự chơi", "`python main.py --sample --auto 600 --mode whack`",
+    write_md(d / "ket_qua.md", "GAME", "Chạy tích hợp hai trò chơi", "Nhân vật mẫu, bot tự chơi", "`python -m tools.run_experiments`",
              "Hai game chạy hết thời gian, điểm và va chạm cập nhật đúng.", obs, "Đạt về mặt tích hợp. Chưa thử với người chơi thật.")
     RESULTS["GAME"] = res
     return res
 
 
 def run_tests():
-    r = subprocess.run([sys.executable, "-m", "pytest", "tests", "-q", "-p", "no:cacheprovider"], capture_output=True, text=True,
-                       cwd=PROJECT_ROOT)
+    r = subprocess.run([sys.executable, "-X", "utf8", "-m", "pytest", "tests", "-q", "-p", "no:cacheprovider"],
+                       capture_output=True, encoding="utf-8", cwd=PROJECT_ROOT)
+    if r.returncode:
+        raise RuntimeError(r.stdout + r.stderr)
     RESULTS["pytest"] = r.stdout.strip().splitlines()[-1]
 
 

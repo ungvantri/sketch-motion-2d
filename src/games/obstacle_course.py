@@ -2,6 +2,10 @@
 
 import random
 
+import numpy as np
+
+from src.compositing.layers import ALPHA_THRESHOLD
+
 
 def rects_overlap(a, b):
     """Hai hình chữ nhật (x, y, w, h) có chồng lên nhau không?"""
@@ -21,24 +25,28 @@ class ObstacleCourse:
         x = self.rng.randint(0, self.w - self.size) if x is None else x
         self.obstacles.append({"x": x, "y": -self.size, "hit": False})
 
-    def update(self, char_box):
-        """char_box = hộp bao (x, y, w, h) của nhân vật SAU khi biến đổi, hoặc None.
+    def _touches(self, rect, char_box, alpha):
+        if not char_box or not rects_overlap(rect, char_box):
+            return False
+        if alpha is None:  # hỗ trợ mô phỏng chỉ có hình chữ nhật
+            return True
+        x, y, w, h = rect
+        area = alpha[max(0, y):max(0, y + h), max(0, x):max(0, x + w)]
+        return np.any(area > ALPHA_THRESHOLD)
 
-        Dùng đúng vùng nhân vật đang hiển thị nên né sang bên thì vùng va chạm
-        cũng dời theo (KT08).
+    def update(self, char_box, alpha=None):
+        """Kiểm tra vùng alpha của chính khung hình vừa ghép, trong tọa độ màn hình.
+
+        Mỗi vật cản chỉ được ghi nhận một lần. Thiếu nhân vật thì bỏ qua tính điểm.
         """
-        for ob in self.obstacles:
-            ob["y"] += self.speed
-            rect = (ob["x"], ob["y"], self.size, self.size)
-            if char_box and not ob["hit"] and rects_overlap(rect, char_box):
-                ob["hit"] = True       # mỗi vật cản chỉ tính va chạm 1 lần
-                self.hits += 1
-
-        # Vật cản đã rơi qua đáy nhân vật mà không va chạm -> né thành công
         still = []
         for ob in self.obstacles:
-            passed = char_box and ob["y"] > char_box[1] + char_box[3]
-            if passed and not ob["hit"]:
+            ob["y"] += self.speed
+            rect = (int(ob["x"]), int(ob["y"]), self.size, self.size)
+            if not ob["hit"] and self._touches(rect, char_box, alpha):
+                ob["hit"] = True
+                self.hits += 1
+            if char_box and not ob["hit"] and rect[1] >= char_box[1] + char_box[3]:
                 self.score += 1
             elif ob["y"] < self.h:
                 still.append(ob)
