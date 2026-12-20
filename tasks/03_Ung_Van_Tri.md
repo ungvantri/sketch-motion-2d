@@ -1,0 +1,33 @@
+# Ung Văn Trí – Phân vùng bộ phận, ghép ảnh và trò chơi đập chuột
+
+**Nhóm 6 · MSSV 24110361 · CN03, phần tổng hợp ảnh của CN05 và CN07**
+
+[Tổng quan](../README.md) · [Dựng xương](../src/rigging/) · [Ghép ảnh](../src/compositing/) · [Trò chơi](../src/games/)
+
+Trí phụ trách tách nhân vật thành các bộ phận và ghép lại sau khi Huân biến đổi từng ảnh. Phần xử lý ảnh cần tự cài đặt và giải thích gồm phân vùng bộ phận, xử lý vùng chồng lấp, làm mềm biên khớp và hòa trộn alpha.
+
+## 1. Phân vùng bộ phận và tổng hợp ảnh
+
+- [ ] Dựa trên hình học mặt nạ để gợi ý khớp. Cho người dùng kéo thả để chỉnh và quy ước trái, phải theo cơ thể nhân vật.
+- [ ] Tạo mặt nạ và cắt 10 ảnh con RGBA gồm đầu, thân, hai cánh tay trên, hai cẳng tay, hai đùi và hai cẳng chân. Kiểm tra độ phủ tại vai, khuỷu, hông và gối.
+- [ ] Dựng cây xương gốc hông. Lưu quan hệ cha con, tọa độ vùng cắt, điểm neo cục bộ, hướng và chiều dài xương. Cập nhật các bộ phận liên quan sau khi sửa khớp hoặc mặt nạ.
+- [ ] Nhận các lớp đã biến đổi, ghép đúng thứ tự che khuất, làm mềm biên tại vùng nối và hòa trộn alpha lên nền ảo. Giữ lại vùng nhân vật trước khi ghép nền để xét va chạm.
+
+## 2. Trò chơi đập chuột
+
+- [ ] Xác định vùng bàn tay từ ảnh cẳng tay và mặt nạ sau biến đổi. Đối chiếu với mục tiêu trong cùng khung hình, kể cả khi đầu ngón tay nhô ra khỏi cổ tay.
+- [ ] Phân biệt lần chạm mới với giữ tay tại chỗ. Bỏ qua tay thiếu dữ liệu, cập nhật mục tiêu, điểm và trạng thái lượt chơi theo luật nhóm thống nhất.
+
+## 3. Bàn giao và tích hợp
+
+- [ ] Nhận ảnh RGBA và mặt nạ toàn thân từ [Vinh](01_Nguyen_Quang_Vinh.md). Gửi [Huân](02_Nguyen_Minh_Huan.md) một cẳng tay mẫu trước, sau đó gửi đủ 10 ảnh con, mặt nạ tương tác và cây xương.
+- [ ] Nhận lại các lớp ảnh, mặt nạ, tọa độ khớp và trạng thái hợp lệ từ Huân. Chuyển cho Vinh khung hình đã ghép, vùng nhân vật theo tọa độ màn hình và kết quả trò đập chuột cùng thời điểm.
+
+## 4. Kiểm tra và minh chứng
+
+- [ ] Ghép lại tư thế ban đầu và so với ảnh toàn thân. Kiểm tra vùng thiếu màu, họa tiết bị lặp và khe hở giữa các bộ phận.
+- [ ] Chỉnh khuỷu rồi phát lại động tác gập tay. Cẳng tay phải xoay quanh khớp mới, không lộ nền ở vùng nối. Khi tay rời ngực, họa tiết áo phải hiện lại.
+- [ ] Chạm rồi giữ tay trên mục tiêu. Kiểm tra điểm chỉ tăng một lần cho lần chạm đó và không tăng khi cổ tay bị che.
+- [ ] Lưu ảnh các mặt nạ bộ phận, ảnh phóng to vùng khớp trước và sau làm mềm biên cùng kết quả ghép. Viết phần thực nghiệm về phân vùng và tổng hợp ảnh.
+
+Đối chiếu [Bảng 3.1](../docs/report/Report.md#bang-31), [Bảng 3.2](../docs/report/Report.md#bang-32) và [Bảng 3.3](../docs/report/Report.md#bang-33).

@@ -1,0 +1,21 @@
+support/
+/AGENTS.override.md
+
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.env
+.env.local
+
+/assets/private/
+/outputs/
+
+~$*.docx
+Thumbs.db
+.DS_Store
+
+# Mô hình MediaPipe tải riêng (khoảng vài MB)
+/assets/models/

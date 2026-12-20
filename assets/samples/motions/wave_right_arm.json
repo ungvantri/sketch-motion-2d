@@ -1,0 +1,125 @@
+{
+ "fps": 30,
+ "frames": [
+  {
+   "upper_arm_r": -60.0,
+   "forearm_r": -90.0
+  },
+  {
+   "upper_arm_r": -60.0,
+   "forearm_r": -83.8
+  },
+  {
+   "upper_arm_r": -60.0,
+   "forearm_r": -77.8
+  },
+  {
+   "upper_arm_r": -60.0,
+   "forearm_r": -72.4
+  },
+  {
+   "upper_arm_r": -60.0,
+   "forearm_r": -67.7
+  },
+  {
+   "upper_arm_r": -60.0,
+   "forearm_r": -64.0
+  },
+  {
+   "upper_arm_r": -60.0,
+   "forearm_r": -61.5
+  },
+  {
+   "upper_arm_r": -60.0,
+   "forearm_r": -60.2
+  },
+  {
+   "upper_arm_r": -60.0,
+   "forearm_r": -60.2
+  },
+  {
+   "upper_arm_r": -60.0,
+   "forearm_r": -61.5
+  },
+  {
+   "upper_arm_r": -60.0,
+   "forearm_r": -64.0
+  },
+  {
+   "upper_arm_r": -60.0,
+   "forearm_r": -67.7
+  },
+  {
+   "upper_arm_r": -60.0,
+   "forearm_r": -72.4
+  },
+  {
+   "upper_arm_r": -60.0,
+   "forearm_r": -77.8
+  },
+  {
+   "upper_arm_r": -60.0,
+   "forearm_r": -83.8
+  },
+  {
+   "upper_arm_r": -60.0,
+   "forearm_r": -90.0
+  },
+  {
+   "upper_arm_r": -60.0,
+   "forearm_r": -96.2
+  },
+  {
+   "upper_arm_r": -60.0,
+   "forearm_r": -102.2
+  },
+  {
+   "upper_arm_r": -60.0,
+   "forearm_r": -107.6
+  },
+  {
+   "upper_arm_r": -60.0,
+   "forearm_r": -112.3
+  },
+  {
+   "upper_arm_r": -60.0,
+   "forearm_r": -116.0
+  },
+  {
+   "upper_arm_r": -60.0,
+   "forearm_r": -118.5
+  },
+  {
+   "upper_arm_r": -60.0,
+   "forearm_r": -119.8
+  },
+  {
+   "upper_arm_r": -60.0,
+   "forearm_r": -119.8
+  },
+  {
+   "upper_arm_r": -60.0,
+   "forearm_r": -118.5
+  },
+  {
+   "upper_arm_r": -60.0,
+   "forearm_r": -116.0
+  },
+  {
+   "upper_arm_r": -60.0,
+   "forearm_r": -112.3
+  },
+  {
+   "upper_arm_r": -60.0,
+   "forearm_r": -107.6
+  },
+  {
+   "upper_arm_r": -60.0,
+   "forearm_r": -102.2
+  },
+  {
+   "upper_arm_r": -60.0,
+   "forearm_r": -96.2
+  }
+ ]
+}

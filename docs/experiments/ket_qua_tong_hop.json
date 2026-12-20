@@ -1,0 +1,160 @@
+{
+ "KT01": {
+  "Ảnh sạch, mực đậm|M1. Ngưỡng màu đơn giản (khác màu giấy là nhân vật)": {
+   "iou": 0.7731926422358477,
+   "shirt": 0.0,
+   "gap": 1.0
+  },
+  "Ảnh sạch, mực đậm|M2. Otsu + đổ nước, ảnh thô": {
+   "iou": 0.9992590692770225,
+   "shirt": 1.0,
+   "gap": 1.0
+  },
+  "Ảnh sạch, mực đậm|M3. Lọc trung vị + chia nền sáng + Otsu + đổ nước": {
+   "iou": 0.9988604637912368,
+   "shirt": 1.0,
+   "gap": 1.0
+  },
+  "Ảnh chụp có bóng đổ + nhiễu, mực đậm|M1. Ngưỡng màu đơn giản (khác màu giấy là nhân vật)": {
+   "iou": 0.20971013092300733,
+   "shirt": 1.0,
+   "gap": 0.0
+  },
+  "Ảnh chụp có bóng đổ + nhiễu, mực đậm|M2. Otsu + đổ nước, ảnh thô": {
+   "iou": 0.9992590692770225,
+   "shirt": 1.0,
+   "gap": 1.0
+  },
+  "Ảnh chụp có bóng đổ + nhiễu, mực đậm|M3. Lọc trung vị + chia nền sáng + Otsu + đổ nước": {
+   "iou": 0.9988604637912368,
+   "shirt": 1.0,
+   "gap": 1.0
+  },
+  "Ảnh chụp có bóng đổ + nhiễu, bút chì nhạt|M1. Ngưỡng màu đơn giản (khác màu giấy là nhân vật)": {
+   "iou": 0.20971013092300733,
+   "shirt": 1.0,
+   "gap": 0.0
+  },
+  "Ảnh chụp có bóng đổ + nhiễu, bút chì nhạt|M2. Otsu + đổ nước, ảnh thô": {
+   "iou": 0.9992590692770225,
+   "shirt": 1.0,
+   "gap": 1.0
+  },
+  "Ảnh chụp có bóng đổ + nhiễu, bút chì nhạt|M3. Lọc trung vị + chia nền sáng + Otsu + đổ nước": {
+   "iou": 0.968092986154635,
+   "shirt": 1.0,
+   "gap": 1.0
+  },
+  "Bóng đổ rất mạnh (tối còn 40%) + nhiễu, bút chì nhạt|M1. Ngưỡng màu đơn giản (khác màu giấy là nhân vật)": {
+   "iou": 0.19438828045453294,
+   "shirt": 1.0,
+   "gap": 0.0
+  },
+  "Bóng đổ rất mạnh (tối còn 40%) + nhiễu, bút chì nhạt|M2. Otsu + đổ nước, ảnh thô": {
+   "iou": 0.05194333760205254,
+   "shirt": 0.5971819196428572,
+   "gap": 0.4
+  },
+  "Bóng đổ rất mạnh (tối còn 40%) + nhiễu, bút chì nhạt|M3. Lọc trung vị + chia nền sáng + Otsu + đổ nước": {
+   "iou": 0.9683493818016068,
+   "shirt": 1.0,
+   "gap": 1.0
+  },
+  "_conclusion": "Đạt với M3 ở cả 4 bộ dữ liệu: IoU từ 0.968 và áo trắng còn nguyên. M2 (không tiền xử lý) ngang M3 khi bóng nhẹ nhưng hỏng khi bóng rất mạnh (IoU 0.052). Ngược lại, M3 kém M2 0.031 IoU ở bút chì nhạt với bóng vừa vì nét mảnh bị mất khi chia nền sáng. M1 mất toàn bộ áo trắng trên ảnh sạch (IoU 0.773) và hỏng khi có bóng đổ (IoU thấp nhất 0.194). Vì vậy tiền xử lý nên là tùy chọn (bật bằng `--photo`), dùng khi ảnh chụp có bóng nặng."
+ },
+ "KT04": {
+  "wrist_err_max": 0.3012701892219525,
+  "wrist_err_mean": 0.14248778287936348,
+  "sharp_orig": 1893.3984375,
+  "sharp_direct": 1201.86837890625,
+  "sharp_seq": 12.44130859375,
+  "mae": 5.244261067708333,
+  "steps": 37
+ },
+ "KT03_KT06": {
+  "0": {
+   "rest_diff": 5.2138345064736455,
+   "elbow_holes": 0,
+   "arm_iou": 0.814936847885777
+  },
+  "3": {
+   "rest_diff": 1.7701024954166786,
+   "elbow_holes": 0,
+   "arm_iou": 0.874507874015748
+  },
+  "6": {
+   "rest_diff": 0.29268663379973975,
+   "elbow_holes": 0,
+   "arm_iou": 0.773344835022644
+  },
+  "10": {
+   "rest_diff": 0.0008929165123060995,
+   "elbow_holes": 0,
+   "arm_iou": 0.7295597484276729
+  }
+ },
+ "KT05": {
+  "0.2": {
+   "jitter_px": 2.049875555790081,
+   "lag_frames": 11
+  },
+  "0.35": {
+   "jitter_px": 3.0056930146650034,
+   "lag_frames": 6
+  },
+  "0.5": {
+   "jitter_px": 3.765409293031695,
+   "lag_frames": 4
+  },
+  "0.8": {
+   "jitter_px": 5.26028933052682,
+   "lag_frames": 2
+  },
+  "1.0": {
+   "jitter_px": 6.178247571544383,
+   "lag_frames": 1
+  },
+  "dropout_dev_deg": {
+   "Gán (0, 0) khi mất dữ liệu": 83.96248897457819,
+   "Bỏ xương (đi theo xương cha)": 66.0375110254218,
+   "Giữ góc cũ tối đa 10 khung (thiết kế hiện tại)": 0.0
+  }
+ },
+ "HIEU_NANG": {
+  "frame_ms": 3.2519857749997527,
+  "frame_old_ms": 119.63288575000206,
+  "mask_ms": 0.8634882499961805,
+  "cut_ms": 14.82262660001652,
+  "joints_ms": 2.3889541500011546,
+  "fps": 307.50442012621534
+ },
+ "KHOP_TU_DONG": {
+  "Ảnh sạch": {
+   "mean": 1.280000228478064,
+   "max": 2.750702670146552,
+   "worst": "elbow_l"
+  },
+  "Ảnh chụp có bóng và nhiễu (đã tiền xử lý)": {
+   "mean": 1.2800001677267465,
+   "max": 2.7506020469596564,
+   "worst": "elbow_l"
+  },
+  "Bút chì nhạt, bóng và nhiễu (đã tiền xử lý)": {
+   "mean": 1.2800001677267465,
+   "max": 2.7506020469596564,
+   "worst": "elbow_l"
+  }
+ },
+ "GAME": {
+  "whack": {
+   "score": 131,
+   "frames": 600
+  },
+  "obstacle": {
+   "dodged": 14,
+   "hits": 2,
+   "frames": 900
+  }
+ },
+ "pytest": "46 passed, 1 warning in 4.10s"
+}

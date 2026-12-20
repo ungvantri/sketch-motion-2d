@@ -1,0 +1,6 @@
+numpy>=1.26
+opencv-python>=4.8
+pygame>=2.5
+pytest>=8.0
+# Chỉ cần khi dùng webcam (cần thêm tệp mô hình, xem README):
+mediapipe>=0.10

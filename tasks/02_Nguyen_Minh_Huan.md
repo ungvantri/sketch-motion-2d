@@ -1,0 +1,33 @@
+# Nguyễn Minh Huân – Theo dõi chuyển động và biến dạng ảnh
+
+**Nhóm 6 · MSSV 24110220 · CN04 và phần ánh xạ, biến dạng ảnh của CN05**
+
+[Tổng quan](../README.md) · [Chuyển động](../src/motion/) · [Biến dạng ảnh](../src/warping/)
+
+Huân phụ trách chuyển tư thế người dùng thành các ảnh bộ phận đã xoay, dịch chuyển và nội suy. Phần xử lý ảnh cần tự cài đặt và giải thích gồm biến đổi affine quanh điểm neo, ánh xạ ngược và nội suy màu cùng kênh alpha.
+
+## 1. Biến đổi hình học và nội suy ảnh
+
+- [ ] Từ kích thước khung hình và tọa độ chuẩn hóa, tính hướng từng đoạn xương. Kiểm tra quy ước trái, phải và xử lý góc đi qua mốc ±180°.
+- [ ] Ánh xạ góc lên cây xương, giới hạn biên độ và dùng động học thuận (FK) từ gốc hông. Giữ chiều dài xương của hình vẽ.
+- [ ] Lập ma trận affine cho từng ảnh con. Đưa điểm neo về gốc, xoay theo độ lệch góc, co giãn nhẹ khi cần rồi dịch đến khớp đích.
+- [ ] Ánh xạ ngược từ điểm ảnh đích về ảnh con gốc để nội suy màu và alpha. Giữ vùng ngoài ảnh trong suốt và dùng cùng phép biến đổi cho các mặt nạ tương tác.
+
+## 2. Webcam và động tác có sẵn
+
+- [ ] Đọc webcam bằng OpenCV, lấy điểm mốc của một người bằng mô hình có sẵn. Kiểm tra độ tin cậy, làm mượt theo thời gian và phân biệt mất một khớp với mất dấu cả người.
+- [ ] Cho phép phát lại động tác mẫu qua cùng bước ánh xạ. Chuẩn bị chuỗi dang tay, gập khuỷu và dịch sang bên để cả nhóm thử trước khi ghép webcam.
+
+## 3. Bàn giao và tích hợp
+
+- [ ] Bắt đầu với một ảnh cẳng tay mẫu theo [Hình 3.3](../docs/report/Report.md#hinh-33). Nhận bộ 10 ảnh con, mặt nạ và cây xương từ [Trí](03_Ung_Van_Tri.md) để chạy toàn thân.
+- [ ] Dùng kích thước hiển thị của [Vinh](01_Nguyen_Quang_Vinh.md). Gửi Trí các lớp RGBA đã biến đổi, mặt nạ tương ứng, tọa độ khớp, trạng thái hợp lệ và thời điểm của cùng khung hình.
+
+## 4. Kiểm tra và minh chứng
+
+- [ ] Đặt khuỷu tại `(160, 100)` và xoay cẳng tay dài 40 điểm ảnh lên trên 90°. Cổ tay phải đi từ `(200, 100)` đến `(160, 60)`. Tọa độ trên ảnh sau biến đổi phải khớp với kết quả FK.
+- [ ] Xoay tay đi rồi trở lại tư thế gốc nhiều lần. Kiểm tra điểm neo không trượt và họa tiết không nhòe dần do lấy mẫu từ khung hình trước.
+- [ ] Giơ từng tay rồi che một cổ tay. Kiểm tra đúng bên, tay không nhảy về góc ảnh và Trí nhận được trạng thái thiếu dữ liệu để tránh tính điểm giả.
+- [ ] Lưu ảnh con trước và sau khi xoay, vị trí điểm neo và chuỗi tọa độ trước và sau làm mượt. Viết phần thực nghiệm về biến dạng và nội suy ảnh.
+
+Đối chiếu [mục 3.2.3 đến 3.2.5](../docs/report/Report.md#muc-32) và [Bảng 3.3](../docs/report/Report.md#bang-33).
