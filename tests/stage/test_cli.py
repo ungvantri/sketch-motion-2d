@@ -1,5 +1,6 @@
 """Kiểm tra chế độ khởi chạy, tham số dòng lệnh và thư mục xuất ảnh."""
 
+import os
 import subprocess
 import sys
 
@@ -43,6 +44,28 @@ runpy.run_path(sys.argv[0], run_name='__main__')
         capture_output=True,
     )
     assert load_image(tmp_path / "frames" / "preview_0000.png").shape == (600, 800, 3)
+
+
+def test_redirected_output_preserves_vietnamese_on_legacy_windows_encoding(tmp_path):
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-B",
+            str(PROJECT_ROOT / "main.py"),
+            "--sample",
+            "--auto",
+            "1",
+            "--mode",
+            "preview",
+            "--save",
+            str(tmp_path),
+        ],
+        env={**os.environ, "PYTHONIOENCODING": "cp1252"},
+        check=True,
+        capture_output=True,
+        timeout=60,
+    )
+    assert "ảnh:" in result.stdout.decode("utf-8")
 
 
 def test_interactive_mode_respects_flag(monkeypatch):

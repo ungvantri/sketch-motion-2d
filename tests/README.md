@@ -12,7 +12,7 @@ Các ca dưới đây lấy từ [Bảng 3.3](../docs/report/Report.md#bang-33).
 
 Các bài kiểm thử được xếp theo phần cần kiểm tra. Mở [nhân vật](character/), [dựng xương](rigging/), [trình sửa](editor/), [chuyển động](motion/), [dựng hình](rendering/), [trò chơi](games/) hoặc [sân khấu](stage/).
 
-- [test_cli.py](stage/test_cli.py) kiểm tra tham số khởi chạy và nơi xuất kết quả.
+- [test_cli.py](stage/test_cli.py) kiểm tra tham số khởi chạy, nơi xuất kết quả và dấu tiếng Việt khi chuyển đầu ra sang tệp trên Windows.
 - [test_session.py](stage/test_session.py) kiểm tra ảnh Mochi, 10 lớp nhân vật và hình của cả hai trò chơi khi chạy từ thư mục khác.
 - Dùng [dữ liệu mẫu](../assets/samples/) để tái hiện cùng điều kiện khi chạy lại.
 

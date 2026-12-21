@@ -807,7 +807,7 @@ Trên sân khấu, phím 1, 2, 3 lần lượt mở xem thử, đập chuột v�
 | CN07 | Đạt | KT07 và chạy tích hợp (mục 4.2.7). |
 | CN08 | Đạt | KT08 và chạy tích hợp (mục 4.2.7). |
 
-Cả 123 kiểm thử tự động ngày 22/12/2026 đều đạt trên máy có đủ mô hình (`python -m pytest tests -q`). Các hạn chế chính còn lại là chưa kiểm chứng với webcam và hình vẽ tay thật, như đã nêu ở mục 4.2.8.
+Cả 124 kiểm thử tự động ngày 22/12/2026 đều đạt trên máy có đủ mô hình (`python -m pytest tests -q`). Các hạn chế chính còn lại là chưa kiểm chứng với webcam và hình vẽ tay thật, như đã nêu ở mục 4.2.8.
 
 <a id="phan-5"></a>
 

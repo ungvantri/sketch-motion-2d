@@ -1,6 +1,7 @@
 """SketchMotion. Chạy python main.py hoặc xem tùy chọn bằng --help."""
 
 import argparse
+import sys
 from functools import partial
 
 import cv2
@@ -106,4 +107,7 @@ def main(argv=None):
 
 
 if __name__ == "__main__":
+    # Khi chuyển hướng đầu ra, Windows có thể dùng bảng mã thiếu dấu tiếng Việt.
+    if hasattr(sys.stdout, "reconfigure") and not sys.stdout.isatty():
+        sys.stdout.reconfigure(encoding="utf-8")
     main()

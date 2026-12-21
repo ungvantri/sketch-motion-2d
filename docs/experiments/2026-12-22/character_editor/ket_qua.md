@@ -2,7 +2,9 @@
 
 Ngày 22/12/2026, kiểm tra CN01, CN03, CN04, CN05 và CN06 trên Windows bằng Python 3.12, PyGame với SDL giả lập và ảnh mẫu Mochi. Xem [mục 4.3](../../../report/Report.md) và [kiểm thử giao diện](../../../../tests/stage/test_navigation.py).
 
-Chạy `python -m tools.experiments.screenshots` để chụp giao diện, và `python -m pytest -q` để kiểm tra các luồng xử lý. Kết quả trên máy có cả hai trọng số là 123 ca đạt. Bản sao không có mô hình đạt 122 ca và bỏ qua ca chạy RTMPose thật.
+Chạy `python -m tools.experiments.screenshots` để chụp giao diện và `python -m pytest -q` để kiểm tra các luồng xử lý. Máy có cả hai trọng số đạt 124 ca. Bản sao không có mô hình đạt 123 ca và bỏ qua ca chạy RTMPose thật.
+
+Khi chuyển đầu ra của `python main.py --sample --auto 1 --mode preview` sang một tiến trình khác với `PYTHONIOENCODING=cp1252`, chương trình đã tạo ảnh nhưng thoát với mã 2 khi in tiếng Việt. Sau khi chuyển đầu ra này sang UTF-8, [ca kiểm tra dòng lệnh](../../../../tests/stage/test_cli.py) đọc được chữ “ảnh” và nhận mã thoát 0.
 
 | Thao tác | Kết quả quan sát |
 | --- | --- |
