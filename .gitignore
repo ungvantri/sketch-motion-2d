@@ -12,8 +12,7 @@ __pycache__/
 .env.local
 
 # Giữ thư mục trống trên Git. Dữ liệu riêng và ảnh xuất luôn ở máy.
-/assets/private/*
-!/assets/private/.gitkeep
+/assets/private/
 /outputs/*
 !/outputs/frames/
 !/outputs/masks/

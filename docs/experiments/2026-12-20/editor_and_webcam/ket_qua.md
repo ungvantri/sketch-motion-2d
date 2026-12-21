@@ -6,7 +6,7 @@ Ngày 20/12/2026, kiểm tra tự động trên máy phát triển cho phần gi
 
 - Windows, Python 3.12.10, NumPy 2.5.4, OpenCV 5.1.0, PyGame 2.6.1, ONNX Runtime 1.32.0, MediaPipe 1.5.0. Mô hình ảnh tĩnh chạy CPU. Cửa sổ dùng SDL giả lập.
 - Nhân vật mèo Mochi dạng PNG trong suốt 400 × 500 px, nhân vật áo trắng dùng trong KT01, một ảnh minh họa WebP vuông 474 × 474 px trên máy. Ảnh WebP và kết quả riêng được giữ cục bộ. Ảnh minh chứng webcam dùng hình vẽ và tọa độ mô phỏng. Không thu hình từ camera cá nhân.
-- Chạy `python -m tools.download_models`, `python -m pytest tests -q` và `python -m tools.capture_studio`. Lệnh cuối ghi bảy ảnh vào `outputs/studio/`. Để thử ảnh riêng, chạy `python main.py --image anh.webp --export outputs/nhan_vat`. Trong bước tách nền, chọn **Tự nhận khớp**. Kéo một khớp, xác nhận, thử các chế độ và quay lại bằng **Sửa khớp**.
+- Chạy `python -m tools.download_models`, `python -m pytest tests -q` và `python -m tools.experiments.screenshots`. Lệnh cuối ghi bảy ảnh vào `outputs/studio/`. Để thử ảnh riêng, chạy `python main.py --image anh.webp --export outputs/nhan_vat`. Trong bước tách nền, chọn **Tự nhận khớp**. Kéo một khớp, xác nhận, thử các chế độ và quay lại bằng **Sửa khớp**.
 - Giao diện thiết kế 1.200 × 768 px. Vùng làm việc 400 × 500 px, tỷ lệ xem ban đầu 114%, sân khấu 800 × 600 px. Ảnh sân khấu dưới đây đặt sẵn ba vật cản để kiểm tra bố cục. Điểm của trò chơi được kiểm tra riêng trong KT08.
 
 ## Bản cập nhật giao diện

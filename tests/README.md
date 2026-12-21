@@ -2,28 +2,28 @@
 
 Các ca dưới đây lấy từ [Bảng 3.3](../docs/report/Report.md#bang-33). Chạy `python -m pytest tests -q` để kiểm tra toàn bộ. Các ca PyGame dùng trình điều khiển SDL giả lập. Kiểm thử thiếu mô hình chỉ xác minh thông báo lỗi, chưa đo khả năng đọc webcam thật.
 
-[Kiểm thử giao diện](integration/test_studio.py) bao gồm nhập ảnh từ các nút trên bìa, đổi kích thước, kiểm tra tọa độ chuột trên sân khấu, quay lại bản vẽ, đặt lại khớp, tạm dừng và đổi phông. [Kiểm thử nhận xương](integration/test_pose_model.py) kiểm tra quy ước tọa độ, điểm chưa chắc chắn, thiếu trọng số và dữ liệu xuất. Ca chạy ONNX thật tự bỏ qua khi thiếu tệp. Chạy `python -m tools.download_models` để có đủ trọng số.
+[Kiểm thử giao diện](stage/test_navigation.py) bao gồm nhập ảnh từ các nút trên bìa, đổi kích thước, kiểm tra tọa độ chuột trên sân khấu, quay lại bản vẽ, đặt lại khớp, tạm dừng và đổi phông. [Kiểm thử nhận xương](rigging/test_image_pose.py) kiểm tra quy ước tọa độ, điểm chưa chắc chắn, thiếu trọng số và dữ liệu xuất. Ca chạy ONNX thật tự bỏ qua khi thiếu tệp. Chạy `python -m tools.download_models` để có đủ trọng số.
 
-[Kiểm thử webcam](integration/test_webcam_preview.py) dùng bộ đọc giả lập để đối chiếu ảnh lật gương với vị trí xương, tỷ lệ khung hình, điểm bị che, mất tín hiệu và chuyển nguồn.
+[Kiểm thử webcam](stage/test_webcam_preview.py) dùng bộ đọc giả lập để đối chiếu ảnh lật gương với vị trí xương, tỷ lệ khung hình, điểm bị che, mất tín hiệu và chuyển nguồn.
 
-[Tách nền](unit/test_preprocessing.py), [sửa mặt nạ](integration/test_mask_editing.py) và [va chạm](integration/test_obstacle_collisions.py) có [minh chứng KT01, KT02, KT08](../docs/experiments/2026-12-20/mask_and_collision/ket_qua.md). Chạy `python -m tools.run_mask_and_collision_checks` để đo lại.
+[Tách nền](character/test_preparation.py), [sửa mặt nạ](editor/test_mask_editing.py) và [va chạm](games/test_obstacle_collisions.py) có [minh chứng KT01, KT02, KT08](../docs/experiments/2026-12-20/mask_and_collision/ket_qua.md). Chạy `python -m tools.experiments.mask_and_collision` để đo lại.
 
-- [unit/](unit/) dành cho một phép xử lý hoặc một quy tắc trò chơi với dữ liệu mẫu.
-- [integration/](integration/) dành cho các ca có dữ liệu đi qua nhiều mô-đun.
-- [test_cli.py](integration/test_cli.py) kiểm tra tham số khởi chạy và nơi xuất kết quả.
-- [test_app.py](integration/test_app.py) kiểm tra ảnh Mochi, 10 lớp nhân vật và hình của cả hai trò chơi khi chạy từ thư mục khác.
+Các bài kiểm thử được xếp theo phần cần kiểm tra. Mở [nhân vật](character/), [dựng xương](rigging/), [trình sửa](editor/), [chuyển động](motion/), [dựng hình](rendering/), [trò chơi](games/) hoặc [sân khấu](stage/).
+
+- [test_cli.py](stage/test_cli.py) kiểm tra tham số khởi chạy và nơi xuất kết quả.
+- [test_session.py](stage/test_session.py) kiểm tra ảnh Mochi, 10 lớp nhân vật và hình của cả hai trò chơi khi chạy từ thư mục khác.
 - Dùng [dữ liệu mẫu](../assets/samples/) để tái hiện cùng điều kiện khi chạy lại.
 
 | Mã | Thao tác | Kết quả mong đợi |
 | --- | --- | --- |
-| [KT01](unit/test_foreground.py) | Đặt nhân vật áo trắng lên nền tối | Áo còn nguyên, nền hiện qua khe giữa hai chân |
-| [KT02](integration/test_mask_editing.py) | Tô lại đầu ngón tay trên ảnh thu nhỏ rồi di chuyển tay | Nét vẽ khớp con trỏ và còn trên ảnh con sau khi di chuyển |
-| [KT03](integration/test_rest_pose.py) | Ghép 10 ảnh con ở tư thế ban đầu | Đường viền, màu và họa tiết khớp ảnh toàn thân |
-| [KT04](unit/test_warping.py) | Giữ khuỷu tại `(160, 100)`, xoay cẳng tay dài 40 điểm ảnh từ hướng phải lên trên | Cổ tay từ `(200, 100)` đến `(160, 60)`, điểm neo đứng yên |
-| [KT05](integration/test_missing_wrist.py) | Giữ yên người rồi che một cổ tay | Tay không nhảy về góc ảnh, trò chơi không ghi nhận chạm giả |
-| [KT06](integration/test_joint_update.py) | Chỉnh khuỷu rồi phát lại động tác gập tay | Cẳng tay xoay quanh điểm neo mới, không hở nền ở khớp |
-| [KT07](unit/test_whack_a_mole.py) | Chạm một mục tiêu rồi giữ tay tại đó | Điểm chỉ tăng một lần cho lần chạm đó |
-| [KT08](unit/test_obstacle_course.py) | Dịch nhân vật sang bên để né vật cản | Vùng va chạm đi cùng nhân vật và kết quả khớp với hình hiển thị |
+| [KT01](character/test_background_removal.py) | Đặt nhân vật áo trắng lên nền tối | Áo còn nguyên, nền hiện qua khe giữa hai chân |
+| [KT02](editor/test_mask_editing.py) | Tô lại đầu ngón tay trên ảnh thu nhỏ rồi di chuyển tay | Nét vẽ khớp con trỏ và còn trên ảnh con sau khi di chuyển |
+| [KT03](rendering/test_rest_pose.py) | Ghép 10 ảnh con ở tư thế ban đầu | Đường viền, màu và họa tiết khớp ảnh toàn thân |
+| [KT04](rendering/test_affine.py) | Giữ khuỷu tại `(160, 100)`, xoay cẳng tay dài 40 điểm ảnh từ hướng phải lên trên | Cổ tay từ `(200, 100)` đến `(160, 60)`, điểm neo đứng yên |
+| [KT05](motion/test_missing_wrist.py) | Giữ yên người rồi che một cổ tay | Tay không nhảy về góc ảnh, trò chơi không ghi nhận chạm giả |
+| [KT06](rigging/test_joint_update.py) | Chỉnh khuỷu rồi phát lại động tác gập tay | Cẳng tay xoay quanh điểm neo mới, không hở nền ở khớp |
+| [KT07](games/test_whack_a_mole.py) | Chạm một mục tiêu rồi giữ tay tại đó | Điểm chỉ tăng một lần cho lần chạm đó |
+| [KT08](games/test_obstacle_course.py) | Dịch nhân vật sang bên để né vật cản | Vùng va chạm đi cùng nhân vật và kết quả khớp với hình hiển thị |
 
 [Xem phân công kiểm tra](../tasks/README.md).
 

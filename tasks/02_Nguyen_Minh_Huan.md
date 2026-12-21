@@ -2,7 +2,7 @@
 
 **Nhóm 6 · MSSV 24110220 · CN04 và phần ánh xạ, biến dạng ảnh của CN05**
 
-[Tổng quan](../README.md) · [Chuyển động](../src/motion/) · [Biến dạng ảnh](../src/warping/)
+[Tổng quan](../README.md) · [Chuyển động](../src/motion/) · [Biến dạng ảnh](../src/rendering/)
 
 Huân phụ trách chuyển tư thế người dùng thành các ảnh bộ phận đã xoay, dịch chuyển và nội suy. Phần xử lý ảnh cần tự cài đặt và giải thích gồm biến đổi affine quanh điểm neo, ánh xạ ngược và nội suy màu cùng kênh alpha.
 

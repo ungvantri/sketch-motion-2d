@@ -5,7 +5,7 @@
 | Ca kiểm tra | KT05, kiểm thử tự động bằng `tools/run_experiments.py`, ngày 2026-12-20 |
 | Dữ liệu đầu vào | Chuỗi điểm mốc mô phỏng (không phải webcam thật) |
 | Môi trường | Python 3.12.10, NumPy 2.5.4, OpenCV 5.0.0; CPU: Intel64 Family 6 Model 151 Stepping 2, GenuineIntel; 12 luồng; hệ điều hành Windows |
-| Cách tái hiện | `python -m tools.run_experiments` |
+| Cách tái hiện | `python -m tools.experiments.benchmark` |
 | Kết quả mong đợi | Tay không nhảy về góc ảnh; chọn alpha cân bằng giữa rung và trễ. |
 | Kết luận | Đạt về mặt thuật toán. Chưa đủ dữ liệu về độ rung và độ trễ trên webcam thật, cần đo thêm. |
 

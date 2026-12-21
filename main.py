@@ -5,11 +5,14 @@ from functools import partial
 
 import cv2
 
-from src.app import MODES, SCENE, App, run_app, run_headless
-from src.app.character_setup import edit_character, open_character
-from src.app.control_sources import BotSource, MouseSource, PresetSource, WebcamSource
-from src.motion.actions import load_motion
+from src.character.project import open_character
+from src.games.autoplayer import BotSource
+from src.motion.mouse import MouseSource
+from src.motion.presets import PresetSource, load_motion
+from src.motion.webcam import WebcamSource
 from src.paths import MOTIONS, PREVIEWS, WEBCAM_MODEL, prepare_local_dirs
+from src.stage.headless import run_headless
+from src.stage.session import MODES, SCENE, StageSession
 
 MOTION = MOTIONS / "wave_right_arm.json"
 
@@ -18,7 +21,7 @@ def _play_project(project, args):
     prepared, estimate, joints = project.prepared, project.estimate, project.joints
     if args.export:
         prepared.export(args.export, joints, SCENE, estimate=estimate)
-    app = App(prepared.drawing, joints, prepared.mask, sample=project.origin == "sample")
+    app = StageSession(prepared.drawing, joints, prepared.mask, sample=project.origin == "sample")
     app.set_scene(project.scene)
     app.set_mode(project.mode or args.mode or ("whack" if args.auto else "preview"))
     if args.auto:
@@ -30,7 +33,13 @@ def _play_project(project, args):
         return None
     motion = load_motion(MOTION) if MOTION.exists() else None
     sources = {"mouse": MouseSource(app), "preset": PresetSource(app, motion)}
-    webcam = partial(WebcamSource, app, WEBCAM_MODEL) if WEBCAM_MODEL.is_file() or args.source == "webcam" else None
+    webcam = (
+        partial(WebcamSource, app, WEBCAM_MODEL)
+        if WEBCAM_MODEL.is_file() or args.source == "webcam"
+        else None
+    )
+    from src.stage.playback import run_app
+
     action = run_app(app, sources, first=project.source or args.source, webcam_factory=webcam)
     if action == "edit":
         project.scene, project.mode, project.source = app.scene, app.mode, app.source
@@ -53,11 +62,16 @@ def main(argv=None):
         ap.error("--auto cần số khung hình lớn hơn 0.")
     prepare_local_dirs()
     try:
-        project = open_character(args) if args.image or args.sample or args.auto else None
+        project = (
+            open_character(args.image, photo=args.photo, auto=bool(args.auto))
+            if args.image or args.sample or args.auto
+            else None
+        )
         if args.auto:
             _play_project(project, args)
             return
-        from src.ui import screens
+        from src.editor.controls import ToHome
+        from src.editor.workflow import edit_character
         from src.ui.display import close_display
         from src.ui.studio import window
 
@@ -69,8 +83,10 @@ def main(argv=None):
                     project = None
                 if action != "play":
                     try:
-                        project = edit_character(screen, project, mask_first=action != "edit", photo=args.photo)
-                    except screens.ToHome:
+                        project = edit_character(
+                            screen, project, mask_first=action != "edit", photo=args.photo
+                        )
+                    except ToHome:
                         action = "home"
                         continue
                 action = _play_project(project, args)

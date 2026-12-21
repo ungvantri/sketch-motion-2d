@@ -1,5 +1,7 @@
 # Kết quả thực nghiệm
 
+Các thư mục theo ngày giữ kết quả đã đo của từng lần chạy. Lệnh tái hiện dùng tên mô-đun hiện tại. Trước khi tổ chức lại mã nguồn, `tools/experiments/benchmark.py` nằm ở `tools/run_experiments.py` và `tools/experiments/mask_and_collision.py` nằm ở `tools/run_mask_and_collision_checks.py`.
+
 Mở thư mục theo **ngày chạy**, chọn **chức năng**, rồi đọc `ket_qua.md` bên cạnh các ảnh minh chứng.
 
 | Cần xem | Ví dụ ngày 20/12/2026 |
@@ -10,7 +12,7 @@ Mở thư mục theo **ngày chạy**, chọn **chức năng**, rồi đọc `ke
 | Giao diện và trò chơi | [Ảnh màn hình](2026-12-20/editor_and_webcam/ket_qua.md) · [Hai trò chơi](2026-12-20/gameplay/ket_qua.md) |
 | Tốc độ xử lý | [Hiệu năng](2026-12-20/performance/ket_qua.md) |
 
-Từ thư mục gốc, chạy `python -m tools.run_experiments` để ghi [kết quả tổng hợp](ket_qua_tong_hop.json) và `python -m tools.run_mask_and_collision_checks` để đo ba ca tách nền, sửa mặt nạ và né vật cản. Thư mục minh chứng dùng ngày chạy trên máy. Chạy lại cùng ngày sẽ cập nhật kết quả của ngày đó.
+Từ thư mục gốc, chạy `python -m tools.experiments.benchmark` để ghi [kết quả tổng hợp](ket_qua_tong_hop.json) và `python -m tools.experiments.mask_and_collision` để đo ba ca tách nền, sửa mặt nạ và né vật cản. Thư mục minh chứng dùng ngày chạy trên máy. Chạy lại cùng ngày sẽ cập nhật kết quả của ngày đó.
 
 Với lần kiểm tra thủ công, tạo thư mục dạng `YYYY-MM-DD/ten_chuc_nang/` tại đây. Chép mẫu bên dưới vào `ket_qua.md`, đặt ảnh minh họa cùng thư mục và liên kết bằng đường dẫn tương đối.
 

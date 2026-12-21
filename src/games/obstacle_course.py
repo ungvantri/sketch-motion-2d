@@ -4,7 +4,7 @@ import random
 
 import numpy as np
 
-from src.compositing.layers import ALPHA_THRESHOLD
+from src.rendering.compositor import ALPHA_THRESHOLD
 
 
 def rects_overlap(a, b):
@@ -19,7 +19,7 @@ class ObstacleCourse:
         self.w, self.h, self.speed, self.size = width, height, speed, obstacle_size
         self.rng = random.Random(seed)
         self.score, self.hits = 0, 0
-        self.obstacles = []            # mỗi vật cản: dict(x, y, hit)
+        self.obstacles = []  # mỗi vật cản: dict(x, y, hit)
 
     def spawn(self, x=None):
         x = self.rng.randint(0, self.w - self.size) if x is None else x
@@ -31,7 +31,7 @@ class ObstacleCourse:
         if alpha is None:  # hỗ trợ mô phỏng chỉ có hình chữ nhật
             return True
         x, y, w, h = rect
-        area = alpha[max(0, y):max(0, y + h), max(0, x):max(0, x + w)]
+        area = alpha[max(0, y) : max(0, y + h), max(0, x) : max(0, x + w)]
         return np.any(area > ALPHA_THRESHOLD)
 
     def update(self, char_box, alpha=None):
@@ -51,3 +51,9 @@ class ObstacleCourse:
             elif ob["y"] < self.h:
                 still.append(ob)
         self.obstacles = still
+
+    def advance(self, frame_no, char_box, alpha):
+        """Thả vật đầu tiên ở khung 1, sau đó mỗi 50 khung."""
+        if frame_no % 50 == 1:
+            self.spawn()
+        self.update(char_box, alpha)

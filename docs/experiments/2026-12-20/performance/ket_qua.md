@@ -5,7 +5,7 @@
 | Ca kiểm tra | HIỆU NĂNG, kiểm thử tự động bằng `tools/run_experiments.py`, ngày 2026-12-20 |
 | Dữ liệu đầu vào | Nhân vật mẫu, cảnh 800x600 |
 | Môi trường | Python 3.12.10, NumPy 2.5.4, OpenCV 5.0.0; CPU: Intel64 Family 6 Model 151 Stepping 2, GenuineIntel; 12 luồng; hệ điều hành Windows |
-| Cách tái hiện | `python -m tools.run_experiments` |
+| Cách tái hiện | `python -m tools.experiments.benchmark` |
 | Kết quả mong đợi | Phần xử lý ảnh đủ nhanh để đạt trên 20 khung/giây. |
 | Kết luận | Đạt cho phần xử lý ảnh. Tốc độ toàn hệ thống còn phụ thuộc mô hình nhận diện tư thế và webcam, chưa đo được. |
 

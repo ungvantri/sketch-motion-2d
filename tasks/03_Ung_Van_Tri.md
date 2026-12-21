@@ -2,7 +2,7 @@
 
 **Nhóm 6 · MSSV 24110361 · CN03, phần tổng hợp ảnh của CN05 và CN07**
 
-[Tổng quan](../README.md) · [Dựng xương](../src/rigging/) · [Ghép ảnh](../src/compositing/) · [Trò chơi](../src/games/)
+[Tổng quan](../README.md) · [Dựng xương](../src/rigging/) · [Ghép ảnh](../src/rendering/) · [Trò chơi](../src/games/)
 
 Trí phụ trách tách nhân vật thành các bộ phận và ghép lại sau khi Huân biến đổi từng ảnh. Phần xử lý ảnh cần tự cài đặt và giải thích gồm phân vùng bộ phận, xử lý vùng chồng lấp, làm mềm biên khớp và hòa trộn alpha.
 

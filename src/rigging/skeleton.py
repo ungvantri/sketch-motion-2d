@@ -12,16 +12,16 @@ from src.motion.kinematics import bone_angle, forward_kinematics, normalize_angl
 # (tên xương, khớp đầu, khớp cuối, xương cha, độ dày để cắt ảnh con)
 # Xếp theo thứ tự cha trước, con sau.
 BONE_TABLE = [
-    ("torso",       "hip",        "neck",     None,        70),
-    ("head",        "neck",       "head_top", "torso",     60),
-    ("upper_arm_l", "shoulder_l", "elbow_l",  "torso",     26),
-    ("forearm_l",   "elbow_l",    "wrist_l",  "upper_arm_l", 24),
-    ("upper_arm_r", "shoulder_r", "elbow_r",  "torso",     26),
-    ("forearm_r",   "elbow_r",    "wrist_r",  "upper_arm_r", 24),
-    ("thigh_l",     "hip_l",      "knee_l",   "torso",     30),
-    ("shin_l",      "knee_l",     "ankle_l",  "thigh_l",   26),
-    ("thigh_r",     "hip_r",      "knee_r",   "torso",     30),
-    ("shin_r",      "knee_r",     "ankle_r",  "thigh_r",   26),
+    ("torso", "hip", "neck", None, 70),
+    ("head", "neck", "head_top", "torso", 60),
+    ("upper_arm_l", "shoulder_l", "elbow_l", "torso", 26),
+    ("forearm_l", "elbow_l", "wrist_l", "upper_arm_l", 24),
+    ("upper_arm_r", "shoulder_r", "elbow_r", "torso", 26),
+    ("forearm_r", "elbow_r", "wrist_r", "upper_arm_r", 24),
+    ("thigh_l", "hip_l", "knee_l", "torso", 30),
+    ("shin_l", "knee_l", "ankle_l", "thigh_l", 26),
+    ("thigh_r", "hip_r", "knee_r", "torso", 30),
+    ("shin_r", "knee_r", "ankle_r", "thigh_r", 26),
 ]
 
 
@@ -32,12 +32,17 @@ class Skeleton:
         self.bones = []
         for name, a, b, parent, thick in BONE_TABLE:
             d = self.rest[b] - self.rest[a]
-            self.bones.append({
-                "name": name, "start": a, "end": b, "parent": parent,
-                "thickness": thick,
-                "length": float(np.hypot(*d)),               # chiều dài xương L
-                "rest_angle": bone_angle(d[0], d[1]),        # hướng ban đầu
-            })
+            self.bones.append(
+                {
+                    "name": name,
+                    "start": a,
+                    "end": b,
+                    "parent": parent,
+                    "thickness": thick,
+                    "length": float(np.hypot(*d)),  # chiều dài xương L
+                    "rest_angle": bone_angle(d[0], d[1]),  # hướng ban đầu
+                }
+            )
 
     def pose(self, angles=None, root=None):
         """Tính vị trí khớp mới.
@@ -61,15 +66,14 @@ class Skeleton:
                 # vị trí khớp đầu = khớp đầu của cha + (độ lệch ban đầu) đã xoay
                 off = self.rest[b["start"]] - self.rest[p["start"]]
                 t = math.radians(delta[parent])
-                rot = np.array([[math.cos(t), -math.sin(t)],
-                                [math.sin(t),  math.cos(t)]])
+                rot = np.array([[math.cos(t), -math.sin(t)], [math.sin(t), math.cos(t)]])
                 start_new[name] = start_new[parent] + rot @ off
                 par_delta = delta[parent]
 
             if name in angles:
                 delta[name] = normalize_angle(angles[name] - b["rest_angle"])
             else:
-                delta[name] = par_delta                      # đi theo xương cha
+                delta[name] = par_delta  # đi theo xương cha
 
         joints = {}
         for b in self.bones:

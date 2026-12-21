@@ -12,26 +12,26 @@
 
 | Thư mục | Tệp liên quan | Phụ trách |
 | --- | --- | --- |
-| [src/preprocessing/](../src/preprocessing/) | [Nhập ảnh](../src/preprocessing/image_input.py), [chuẩn hóa](../src/preprocessing/normalize.py), [tách nền](../src/preprocessing/foreground.py) | Vinh |
-| [src/rigging/](../src/rigging/) | [Phân vùng bộ phận](../src/rigging/parts.py), [dựng xương](../src/rigging/skeleton.py) | Trí |
-| [src/motion/](../src/motion/) | [Webcam](../src/motion/tracking.py), [động tác mẫu](../src/motion/actions.py), [động học thuận](../src/motion/kinematics.py) | Huân |
-| [src/warping/](../src/warping/) | [Biến đổi affine](../src/warping/affine.py), [nội suy ảnh](../src/warping/resampling.py) | Huân |
-| [src/compositing/](../src/compositing/) | [Biên khớp](../src/compositing/joints.py), [ghép lớp](../src/compositing/layers.py) | Trí |
-| [src/ui/](../src/ui/) | [Vùng vẽ và hiệu chỉnh](../src/ui/editor.py), [bố cục PyGame](../src/ui/studio.py), [sân khấu](../src/ui/playback.py), [màn hình chỉnh sửa](../src/ui/screens.py) | Vinh |
+| [src/character/](../src/character/) | [Nhập ảnh](../src/character/image_io.py), [chuẩn hóa](../src/character/image_filters.py), [tách nền](../src/character/background_removal.py) | Vinh |
+| [src/rigging/](../src/rigging/) | [Phân vùng bộ phận](../src/rigging/body_parts.py), [dựng xương](../src/rigging/skeleton.py) | Trí |
+| [src/motion/](../src/motion/) | [Webcam](../src/motion/webcam_tracking.py), [động tác mẫu](../src/motion/presets.py), [động học thuận](../src/motion/kinematics.py) | Huân |
+| [src/rendering/](../src/rendering/) | [Biến đổi affine](../src/rendering/affine.py), [nội suy ảnh](../src/rendering/interpolation.py) | Huân |
+| [src/rendering/](../src/rendering/) | [Biên khớp](../src/rigging/part_masks.py), [ghép lớp](../src/rendering/compositor.py) | Trí |
+| [src/editor/](../src/editor/) · [src/ui/](../src/ui/) | [Nhập ảnh](../src/editor/character_input.py), [sửa nền](../src/editor/mask_editor.py), [kéo khớp](../src/editor/joint_editor.py), [bố cục PyGame](../src/ui/studio.py) | Vinh |
 | [src/games/](../src/games/) | [Vượt chướng ngại vật](../src/games/obstacle_course.py) | Vinh |
 | [src/games/](../src/games/) | [Đập chuột](../src/games/whack_a_mole.py) | Trí |
-| [src/app/](../src/app/) | [Nhân vật](../src/app/character_setup.py), [nguồn điều khiển](../src/app/control_sources.py), [vòng lặp sân khấu](../src/app/stage.py) | Cả nhóm |
-| [tools/](../tools/) | [Tạo dữ liệu mẫu](../tools/make_samples.py), [chạy thực nghiệm](../tools/run_experiments.py) | Cả nhóm |
+| [src/stage/](../src/stage/) | [Ghép một khung](../src/stage/session.py), [chạy sân khấu](../src/stage/playback.py), [xem webcam](../src/stage/webcam_preview.py), [chạy tự động](../src/stage/headless.py) | Cả nhóm |
+| [tools/](../tools/) | [Tạo dữ liệu mẫu](../tools/make_samples.py), [chạy thực nghiệm](../tools/experiments/benchmark.py) | Cả nhóm |
 
 ## Phân công kiểm tra
 
 | Ca kiểm tra | Người phụ trách |
 | --- | --- |
-| [KT01](../tests/unit/test_foreground.py) | Vinh |
-| [KT02](../tests/integration/test_mask_editing.py) | Vinh, Trí |
-| [KT03](../tests/integration/test_rest_pose.py) | Trí, Vinh |
-| [KT04](../tests/unit/test_warping.py) | Huân |
-| [KT05](../tests/integration/test_missing_wrist.py) | Huân, Trí |
-| [KT06](../tests/integration/test_joint_update.py) | Trí, Huân |
-| [KT07](../tests/unit/test_whack_a_mole.py) | Trí |
-| [KT08](../tests/unit/test_obstacle_course.py) | Vinh |
+| [KT01](../tests/character/test_background_removal.py) | Vinh |
+| [KT02](../tests/editor/test_mask_editing.py) | Vinh, Trí |
+| [KT03](../tests/rendering/test_rest_pose.py) | Trí, Vinh |
+| [KT04](../tests/rendering/test_affine.py) | Huân |
+| [KT05](../tests/motion/test_missing_wrist.py) | Huân, Trí |
+| [KT06](../tests/rigging/test_joint_update.py) | Trí, Huân |
+| [KT07](../tests/games/test_whack_a_mole.py) | Trí |
+| [KT08](../tests/games/test_obstacle_course.py) | Vinh |
