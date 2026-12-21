@@ -12,7 +12,7 @@
 | Tệp trên máy | `assets/models/rtmpose-m.onnx` | `assets/models/pose_landmarker_lite.task` |
 | Đoạn mã chạy mô hình | [`estimate_joints()`](../../src/rigging/image_pose.py) gọi ONNX Runtime trên CPU | [`PoseTracker.read()`](../../src/motion/webcam_tracking.py) gọi `detect_for_video()` cho một người |
 | Khi chạy | Khi xác nhận mặt nạ của ảnh mới hoặc sau khi sửa mặt nạ | Mỗi lần đọc khung hình khi chọn **Webcam** trên sân khấu |
-| Kết quả | 17 mốc dự đoán → chọn 12 mốc cơ thể → tính thêm 3 điểm để dựng 15 khớp, 10 xương | 33 mốc cơ thể → chọn tối đa 17 mốc để vẽ lên video, trong đó 8 mốc điều khiển nhân vật |
+| Kết quả | 17 mốc dự đoán → chọn 12 mốc cơ thể → tính thêm 3 điểm để dựng 15 khớp, 10 xương | 33 mốc cơ thể → chọn tối đa 17 mốc để vẽ lên video, trong đó 12 mốc điều khiển nhân vật |
 
 **RTMPose xác định vị trí khớp và chiều dài các đoạn trên hình vẽ. MediaPipe cho biết người chơi đang cử động thế nào.** Ví dụ, khi người chơi giơ cẳng tay phải, chương trình lấy hướng từ khuỷu đến cổ tay người chơi, rồi xoay cẳng tay của nhân vật quanh khuỷu của chính nhân vật. Nhờ vậy, cánh tay ngắn của Mochi vẫn giữ đúng chiều dài khi người chơi đứng gần camera.
 
@@ -42,10 +42,10 @@ Các ngưỡng thử nghiệm nằm trong `_assemble()`. Chương trình loại 
 
 | Đích sử dụng | Mốc được lấy từ MediaPipe | Xử lý |
 | --- | --- | --- |
-| [Xương ở góc trên bên phải](../../src/stage/webcam_preview.py) | 8 mốc điều khiển cùng mũi (0), ngón trỏ (19–20), gối (25–26), cổ chân (27–28) và mũi chân (31–32) | Giữ điểm trong khung có `visibility ≥ 0,5`. Tính thêm cổ từ hai vai. Nối hai đầu mút khi cả hai còn thấy rõ. Không làm mượt các điểm hiển thị để xương bám sát video. |
-| [Chuyển động trên sân khấu](../../src/motion/pose_mapping.py) | Vai (11–12), khuỷu (13–14), cổ tay (15–16) và hông (23–24) | Làm mượt với hệ số 0,5. Quy đổi chênh lệch tọa độ theo chiều rộng và chiều cao khung hình trước khi tính góc tay, độ nghiêng thân và độ dịch ngang của hông. |
+| [Xương ở góc trên bên phải](../../src/stage/webcam_preview.py) | 12 mốc điều khiển cùng mũi (0), ngón trỏ (19–20) và mũi chân (31–32) | Giữ điểm trong khung có `visibility ≥ 0,5`. Tính thêm cổ từ hai vai. Nối hai đầu mút khi cả hai còn thấy rõ. Không làm mượt các điểm hiển thị để xương bám sát video. |
+| [Chuyển động trên sân khấu](../../src/motion/pose_mapping.py) | Vai (11–12), khuỷu (13–14), cổ tay (15–16), hông (23–24), gối (25–26) và cổ chân (27–28) | Làm mượt với hệ số 0,5. Quy đổi chênh lệch tọa độ theo chiều rộng và chiều cao khung hình trước khi tính góc tay và chân, độ nghiêng thân và độ dịch ngang của hông. |
 
-**Vì sao thấy xương chân trên webcam nhưng nhân vật chưa bước theo?** Gối và cổ chân hiện chỉ dùng để vẽ khung xem trước. Bộ điều khiển truyền góc tay, góc thân và vị trí hông cho nhân vật. Chân đi theo chuyển động của thân, chưa có phép ánh xạ riêng cho từng đầu gối.
+**Chân nhân vật chuyển động thế nào?** Hướng từ hông đến gối điều khiển đùi. Hướng từ gối đến cổ chân điều khiển cẳng chân. Chương trình giữ chiều dài xương của nhân vật. Khi một khớp bị che, chỉ các đoạn thiếu đầu mút mới cần giữ góc tạm thời.
 
 Nếu mất cổ tay, chương trình có thể giữ góc cũ tối đa 10 khung hình để hình vẽ đỡ giật. Tay thiếu dữ liệu bị loại ngay khỏi `valid_hands` nên không ghi điểm đập chuột. Khi người dùng đổi nguồn hoặc rời sân khấu, ứng dụng đóng bộ đọc camera.
 
@@ -93,6 +93,7 @@ Phần của Nguyễn Quang Vinh gồm nhập ảnh, tách nền, giao diện Py
 | [`src/character/image_filters.py`](../../src/character/image_filters.py) | Đổi kích thước giữ tỷ lệ, đổi ngược tọa độ, hiệu chỉnh độ sáng và lọc nhiễu có bảo vệ nét mảnh. |
 | [`src/character/background_removal.py`](../../src/character/background_removal.py) | Dùng alpha PNG nếu có vùng trong suốt. Với nền giấy, dùng Otsu, phép đóng và tô từ viền. `make_rgba()` kết hợp mặt nạ với alpha gốc. |
 | [`src/character/preparation.py`](../../src/character/preparation.py) | `PreparedImage` giữ riêng ảnh nguồn, ảnh làm việc, ảnh lọc và mặt nạ. `export()` ghi bốn ảnh và hai tệp JSON. |
+| [`src/character/storage.py`](../../src/character/storage.py) | `save_character()` tạo bản lưu riêng từ ảnh, mặt nạ, khớp và phông. `load_character()` kiểm tra kích thước ảnh, tọa độ và định dạng khi mở lại. |
 | [`src/character/mochi.py`](../../src/character/mochi.py) | Đọc ảnh mẫu, 15 khớp chuẩn và 10 lớp vẽ sẵn. `mochi_parts()` tính lại điểm neo theo khớp đã sửa. |
 
 <a id="trinh-sua"></a>
@@ -130,7 +131,7 @@ Phần của Nguyễn Quang Vinh gồm nhập ảnh, tách nền, giao diện Py
 | [`src/motion/presets.py`](../../src/motion/presets.py) | Sinh động tác vẫy tay, gập khuỷu và đọc chuỗi góc theo thời gian từ JSON. |
 | [`src/motion/webcam_tracking.py`](../../src/motion/webcam_tracking.py) | Mở webcam, chạy MediaPipe, chọn mốc theo `LANDMARKS` và `PREVIEW_LANDMARKS`. `Smoother` lọc dao động và đánh dấu dữ liệu thiếu. |
 | [`src/motion/webcam.py`](../../src/motion/webcam.py) | `WebcamSource.get()` phân tách mốc để vẽ lên video và mốc được làm mượt để tính góc. Đóng camera khi rời nguồn. |
-| [`src/motion/pose_mapping.py`](../../src/motion/pose_mapping.py) | Đổi điểm mốc thành góc tay và thân. `RootTracker` dịch hông, `AngleHolder` giữ góc khi mất dấu. |
+| [`src/motion/pose_mapping.py`](../../src/motion/pose_mapping.py) | Đổi điểm mốc thành góc tay, chân và thân. `RootTracker` dịch hông, `AngleHolder` giữ góc khi mất dấu. |
 | [`src/motion/kinematics.py`](../../src/motion/kinematics.py) | Tính góc từ vectơ pixel, động học thuận và động học nghịch hai đoạn tay. Xử lý trường hợp kéo hai khớp trùng nhau. |
 
 <a id="tep-5"></a>
@@ -151,7 +152,7 @@ Phần của Nguyễn Quang Vinh gồm nhập ảnh, tách nền, giao diện Py
 | Tệp | Trách nhiệm |
 | --- | --- |
 | [`src/games/obstacle_course.py`](../../src/games/obstacle_course.py) | Sinh và di chuyển vật cản. Xét vùng giao có alpha trên 10/255, phân biệt va chạm với né thành công và tránh đếm lặp. |
-| [`src/games/whack_a_mole.py`](../../src/games/whack_a_mole.py) | Chọn vùng sinh mục tiêu theo tầm với, tính đầu bàn tay bằng `hand_tip()` và chỉ ghi một lần chạm mỗi khung. |
+| [`src/games/whack_a_mole.py`](../../src/games/whack_a_mole.py) | Chọn vùng sinh mục tiêu theo tầm với, xét vùng bàn tay còn thấy trên lớp cẳng tay bằng `hand_contact()` và chỉ ghi một lần chạm mỗi khung. |
 | [`src/games/autoplayer.py`](../../src/games/autoplayer.py) | Điều khiển tay với tốc độ giới hạn hoặc chọn đường né vật cản cho các lần chạy tự động. |
 
 <a id="san-khau"></a>
@@ -205,6 +206,8 @@ Phần của Nguyễn Quang Vinh gồm nhập ảnh, tách nền, giao diện Py
 | `assets/models/` · `assets/private/` · `outputs/` | Lần lượt lưu trọng số, ảnh cá nhân và kết quả chạy cục bộ. [`.gitignore`](../../.gitignore) loại các thư mục này khỏi Git. |
 | [`tasks/`](../../tasks/) · [`docs/report/`](./) | Checklist của từng thành viên và báo cáo. [`Report.md`](Report.md) là bản nguồn của nhóm. [`Report.docx`](Report.docx) là bản Word gốc. |
 | [`docs/experiments/`](../experiments/) | Mỗi thư mục ghi lần chạy, tham số, ảnh và kết quả. [KT01, KT02 và KT08](../experiments/2026-12-20/mask_and_collision/ket_qua.md) kiểm tra tách nền, sửa ngón tay và né vật cản. [Ảnh giao diện](../experiments/2026-12-20/editor_and_webcam/ket_qua.md) dùng webcam mô phỏng. |
+
+Khi đang ở sân khấu, dùng `Ctrl+S` để lưu bản chỉnh trong `outputs/characters/` rồi nhấn `L` từ màn hình đầu để nạp lại. [Kiểm thử lưu và mở](../../tests/character/test_storage.py) bao gồm ảnh giấy, khớp sửa, ảnh trong suốt và tệp lỗi.
 
 ### Khi cần tìm ca kiểm thử
 

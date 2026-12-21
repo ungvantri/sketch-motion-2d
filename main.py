@@ -6,6 +6,7 @@ from functools import partial
 import cv2
 
 from src.character.project import open_character
+from src.character.storage import EXTENSION, load_character, save_character
 from src.games.autoplayer import BotSource
 from src.motion.mouse import MouseSource
 from src.motion.presets import PresetSource, load_motion
@@ -40,7 +41,13 @@ def _play_project(project, args):
     )
     from src.stage.playback import run_app
 
-    action = run_app(app, sources, first=project.source or args.source, webcam_factory=webcam)
+    action = run_app(
+        app,
+        sources,
+        first=project.source or args.source,
+        webcam_factory=webcam,
+        save=partial(save_character, project),
+    )
     if action == "edit":
         project.scene, project.mode, project.source = app.scene, app.mode, app.source
     return action
@@ -49,7 +56,7 @@ def _play_project(project, args):
 def main(argv=None):
     ap = argparse.ArgumentParser(description="SketchMotion")
     inputs = ap.add_mutually_exclusive_group()
-    inputs.add_argument("--image", help="đường dẫn ảnh nhân vật")
+    inputs.add_argument("--image", help="ảnh đầu vào hoặc tệp nhân vật .sketchmotion")
     inputs.add_argument("--sample", action="store_true", help="dùng Mochi, bỏ qua chỉnh sửa")
     ap.add_argument("--photo", action="store_true", help="hiệu chỉnh ánh sáng và lọc trung vị")
     ap.add_argument("--source", default="mouse", choices=["mouse", "preset", "webcam"])
@@ -62,11 +69,13 @@ def main(argv=None):
         ap.error("--auto cần số khung hình lớn hơn 0.")
     prepare_local_dirs()
     try:
-        project = (
-            open_character(args.image, photo=args.photo, auto=bool(args.auto))
-            if args.image or args.sample or args.auto
-            else None
-        )
+        saved = args.image and args.image.lower().endswith(EXTENSION)
+        if saved:
+            project = load_character(args.image)
+        elif args.image or args.sample or args.auto:
+            project = open_character(args.image, photo=args.photo, auto=bool(args.auto))
+        else:
+            project = None
         if args.auto:
             _play_project(project, args)
             return
@@ -76,7 +85,7 @@ def main(argv=None):
         from src.ui.studio import window
 
         screen = window()
-        action = "play" if args.sample else "mask"
+        action = "play" if args.sample else "edit" if saved else "mask"
         try:
             while action:
                 if action == "home":

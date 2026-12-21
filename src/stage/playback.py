@@ -25,7 +25,7 @@ from src.ui.studio import (
 )
 
 
-def _panel(ui, app, current, names, paused, source=None):
+def _panel(ui, app, current, names, paused, source=None, can_save=False):
     s = ui.surface
     camera = current == "webcam"
     if camera:
@@ -58,6 +58,8 @@ def _panel(ui, app, current, names, paused, source=None):
         hint = "Dùng phím mũi tên trái, phải"
     ui.status(hint, "800 × 600 px", "mouse" if current == "mouse" else "movie", paused)
     label(s, "Phông nền", 892, 529, 16, INK, 750)
+    if can_save:
+        ui.button("save", (1000, 507, 156, 34), "Lưu  ·  Ctrl+S", kind="outline", size=14)
     for i, key in enumerate(SCENES):
         r = pg.Rect(894 + 91 * i, 552, 78, 52)
         if ui.zone(key, r) or app.scene == key:
@@ -69,7 +71,7 @@ def _panel(ui, app, current, names, paused, source=None):
     ui.button("pause", (1110, 642, 46, 54), symbol="play" if paused else "pause", kind="primary")
 
 
-def _play(app, sources, first, fps, webcam_factory):
+def _play(app, sources, first, fps, webcam_factory, save):
     pg.init()
     screen = pg.display.get_surface()
     if screen is None:
@@ -90,10 +92,19 @@ def _play(app, sources, first, fps, webcam_factory):
         ("Esc", "Thoát ứng dụng"),
     ]
     ui.start(3, True)
-    _panel(ui, app, current, names, paused)
+    if save:
+        help_rows.append(("Ctrl + S", "Lưu nhân vật và phông nền"))
+    _panel(ui, app, current, names, paused, can_save=bool(save))
     while True:
         try:
             for e, pos, action, key in ui.events():
+                if save and (action == "save" or (key == pg.K_s and getattr(e, "mod", 0) & pg.KMOD_CTRL)):
+                    try:
+                        path = save(app.scene)
+                        ui.notify(f"Đã lưu trong outputs/characters/{path.name}")
+                    except (OSError, ValueError, cv2.error) as err:
+                        ui.notify(f"Không thể lưu nhân vật. {err}")
+                    continue
                 if action in ("home", "pause_home"):
                     return "home"
                 if action == "edit" or key == pg.K_BACKSPACE:
@@ -125,7 +136,6 @@ def _play(app, sources, first, fps, webcam_factory):
             except (ImportError, RuntimeError, OSError, ValueError, cv2.error) as err:
                 print("Webcam chưa dùng được, chuyển sang chuột.", err)
                 ui.notify("Không mở được webcam. Đã chuyển sang chuột.")
-                names.remove("webcam")
                 current = "mouse"
         ui.start(3, True)
         src = sources[current]
@@ -134,7 +144,18 @@ def _play(app, sources, first, fps, webcam_factory):
         if frame is None or (not paused and not ui.help):
             pressed = pg.key.get_pressed()
             keys = {"left": pressed[pg.K_LEFT], "right": pressed[pg.K_RIGHT]}
-            frame, text = app.step(*src.get(app, t, mouse, keys))
+            try:
+                pose = src.get(app, t, mouse, keys)
+            except (RuntimeError, OSError, ValueError, cv2.error):
+                if current != "webcam" or "mouse" not in sources:
+                    raise
+                src.close()
+                sources["webcam"] = None
+                current = "mouse"
+                src = sources[current]
+                ui.notify("Mất kết nối webcam. Đã chuyển sang chuột. Bạn có thể mở lại webcam.")
+                pose = src.get(app, t, mouse, keys)
+            frame, text = app.step(*pose)
             t += 1 / fps
         display.show(stage, frame, f"{text}\n{src.name}")
         if paused:
@@ -150,18 +171,18 @@ def _play(app, sources, first, fps, webcam_factory):
             ui.button("resume", (cx + 6, cy + 4, 138, 44), "Tiếp tục", "play", "primary")
             # Đăng ký nền sau hai nút để thao tác trên nút được ưu tiên.
             ui.zone("pause_stage", STAGE)
-        _panel(ui, app, current, names, paused, src)
+        _panel(ui, app, current, names, paused, src, can_save=bool(save))
         ui.finish(help_rows)
         clock.tick(fps)
 
 
-def run_app(app, sources, first="mouse", fps=30, webcam_factory=None):
+def run_app(app, sources, first="mouse", fps=30, webcam_factory=None, save=None):
     """Chỉ mở webcam khi được chọn và luôn trả thiết bị khi rời chế độ đó."""
     sources = dict(sources)
     if webcam_factory is not None:
         sources["webcam"] = None
     try:
-        return _play(app, sources, first, fps, webcam_factory)
+        return _play(app, sources, first, fps, webcam_factory, save)
     finally:
         if sources.get("webcam") is not None:
             sources["webcam"].close()

@@ -115,3 +115,17 @@ Mốc trước khi đổi là `5d662eb`. [Sơ đồ hiện tại](../../README.m
 - Đối chiếu với `5d662eb` trên cùng máy, 36 tệp PNG và JSON trùng từng byte. Các lượt chạy gồm xem thử, đập chuột, né vật cản, nhận khớp Mochi qua RTMPose và xử lý ảnh giấy mô phỏng.
 - Chạy công cụ tạo ảnh mẫu, chụp giao diện, dựng lại tài nguyên, đo mặt nạ, va chạm và thực nghiệm tổng hợp trong thư mục tạm. Không ghi đè số liệu lịch sử.
 - Chưa kiểm tra webcam vật lý hoặc ảnh giấy thật trong lần này.
+
+
+## Lần thứ ba · 22/12/2026
+
+| Mục đã dọn | Nội dung và tác dụng cũ | Lý do và phần thay thế |
+| --- | --- | --- |
+| `outputs/frames/.gitkeep`, `outputs/masks/.gitkeep` và hai thư mục chứa chúng | Giữ hai thư mục rỗng dự kiến lưu khung hình và mặt nạ. | Không có luồng nào ghi vào hai đường dẫn này. Bỏ cả hằng số và quy tắc tạo thư mục. `--save` và `--export` tự tạo đường dẫn đích. `outputs/previews/.gitkeep` vẫn giữ thư mục xem trước trống. |
+| `clamp()` trong `src/motion/kinematics.py` | Hàm giới hạn giá trị giữa hai biên. | Không có nơi gọi. Phép giới hạn góc được thực hiện tại [pose_mapping.py](../../src/motion/pose_mapping.py). |
+| `hand_tip()` trong `src/games/whack_a_mole.py` | Ước lượng đầu ngón bằng cách cộng 15 px từ cổ tay. | [hand_contact()](../../src/games/whack_a_mole.py) xét pixel trên vùng tay sau biến đổi. Không còn chấm điểm ở phần đã xóa. |
+| `docs/experiments/2026-12-19/arm_rotation/xoay_lien_tiep.png` | So sánh ảnh xoay từ bản gốc với xoay lặp. | Hai tệp có cùng SHA-256. [Ghi chép ngày 19](../experiments/2026-12-19/arm_rotation/ket_qua.md) nay dùng chung [ảnh ngày 20](../experiments/2026-12-20/arm_rotation/xoay_lien_tiep.png). |
+| `outputs/studio/` sinh tạm để kiểm tra | Bảy ảnh màn hình chạy thử. | Chọn hai ảnh mới cho [minh chứng lưu nhân vật](../experiments/2026-12-22/character_editor/ket_qua.md). Dọn năm ảnh tạm còn lại gồm vùng vẽ, mặt nạ, khung xương, sân khấu và tạm dừng. |
+| Các quy tắc cục bộ cũ trong `.git/info/exclude` | Ẩn bản clone cũ, ảnh tham khảo ở gốc và hướng dẫn nội bộ. | Bản clone và ảnh tham khảo đã chuyển chỗ. Các quy tắc cho hướng dẫn vẫn có trong `.gitignore`. |
+
+Giữ bộ mô hình đã xác minh, `outputs/drag_test/`, bản Word gốc, thư viện trong môi trường Python và cấu hình công cụ trên máy. Khi kiểm tra lần cuối, `assets/private/` đang trống nên đặt lại `.gitkeep`. Git bỏ qua các tệp riêng trong đó và mọi bản lưu `.sketchmotion`. [Kết quả kiểm tra](../experiments/2026-12-22/character_editor/ket_qua.md) và [kết quả trò chơi](../experiments/2026-12-22/gameplay/ket_qua.md) được ghi riêng theo ngày.

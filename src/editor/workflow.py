@@ -14,8 +14,12 @@ def edit_character(screen, project=None, mask_first=True, photo=False):
             original, filtered, origin = character_input.choose_character(
                 screen, photo=photo, start=draft is None, previous=draft
             )
-            project = Project(prepare_drawing(original, filtered), origin)
-            mask_first = True
+            if origin == "saved":
+                project = original
+                mask_first = False
+            else:
+                project = Project(prepare_drawing(original, filtered), origin)
+                mask_first = True
         prepared = project.prepared
         if mask_first:
             before = prepared.mask.copy()

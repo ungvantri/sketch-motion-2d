@@ -15,6 +15,7 @@ from src.character.image_io import load_image
 from src.character.mochi import mochi
 from src.character.preparation import prepare_image
 from src.character.project import Project
+from src.character.storage import save_character
 from src.editor import character_input, joint_editor, mask_editor
 from src.editor.canvas import DrawingCanvas
 from src.motion.mouse import MouseSource
@@ -91,6 +92,7 @@ def capture(directory, path=None):
             run_app(
                 app,
                 {"mouse": MouseSource(app), "preset": PresetSource(app)},
+                save=partial(save_character, project),
                 webcam_factory=partial(WebcamSource, app, WEBCAM_MODEL) if WEBCAM_MODEL.is_file() else None,
             )
         app.set_mode("preview")
@@ -103,6 +105,7 @@ def capture(directory, path=None):
                 app,
                 {"mouse": MouseSource(app), "preset": PresetSource(app)},
                 first="webcam",
+                save=partial(save_character, project),
                 webcam_factory=partial(WebcamSource, app, WEBCAM_MODEL),
             )
             save("webcam_simulated")

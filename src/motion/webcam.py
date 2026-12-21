@@ -15,9 +15,13 @@ class WebcamSource:
         self.holder = AngleHolder(max_hold=10)
         self.preview = None
         self.preview_points = {}
+        self.misses = 0
 
     def get(self, app, t, mouse, keys):
         frame, lm = self.tracker.read()
+        self.misses = self.misses + 1 if frame is None else 0
+        if self.misses >= 30:
+            raise RuntimeError("Webcam đã mất tín hiệu.")
         # Ảnh và mốc đã lật gương cùng thời điểm. Chỉ làm mượt nhánh điều khiển
         # để xương xem trước không bị trễ so với video khi người dùng vung tay.
         self.preview = frame
@@ -30,7 +34,13 @@ class WebcamSource:
             if frame is not None
             else {}
         )
-        pts = {n: self.smoother.update(n, *lm.get(n, (None, 0.0))) for n in LANDMARKS.values()}
+        # Cả hai nhánh loại mốc ngoài khung. Không chấm điểm bằng cổ tay đã khuất.
+        pts = {
+            name: self.smoother.update(
+                name, self.preview_points.get(name), lm[name][1] if name in lm else 0.0
+            )
+            for name in LANDMARKS.values()
+        }
         if frame is None:
             return self.holder.update({}), self.rooter.last, set()
         angles, valid = landmarks_to_angles(pts, frame.shape[1], frame.shape[0])

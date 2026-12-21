@@ -23,6 +23,6 @@
 
 Hai kết quả khác nhau trung bình 5.24 mức xám/pixel.
 
-![Xoay liên tiếp](xoay_lien_tiep.png)
+![Xoay liên tiếp](../../2026-12-20/arm_rotation/xoay_lien_tiep.png)
 
 > Dữ liệu là nhân vật mẫu vẽ bằng code và nhiễu mô phỏng, chưa phải hình vẽ tay hay webcam thật.

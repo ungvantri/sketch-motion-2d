@@ -1,6 +1,7 @@
 """Thao tác thật trên giao diện PyGame với màn hình giả lập."""
 
 import os
+from types import SimpleNamespace
 
 os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
 os.environ.setdefault("SDL_AUDIODRIVER", "dummy")
@@ -272,3 +273,28 @@ def test_game_loop_switches_modes_and_only_opens_camera_on_request(monkeypatch):
     assert "Điểm" in seen[1][1] and "động tác mẫu" in seen[2][1]
     assert "Va chạm" in seen[3][1] and "chuột" in seen[3][1]
     assert opened == ["obstacle"]
+
+
+def test_save_from_stage_and_reopen_from_home(screen, monkeypatch, tmp_path):
+    from src.character import storage
+    from src.character.project import open_character
+
+    monkeypatch.setattr(storage, "SAVED_CHARACTERS", tmp_path)
+    project = open_character()
+    project.joints["wrist_l"] = (71, 211)
+    events(
+        monkeypatch,
+        [pg.event.Event(pg.KEYDOWN, key=pg.K_s, mod=pg.KMOD_CTRL)],
+        [click(1090, 519)],
+        [key(pg.K_HOME)],
+    )
+    args = SimpleNamespace(export=None, auto=None, source="mouse", mode="preview")
+    assert main._play_project(project, args) == "home"
+    paths = list(tmp_path.glob("*.sketchmotion"))
+    assert len(paths) == 2
+    monkeypatch.setattr(character_input, "_select_path", lambda saved: str(paths[0]))
+    events(monkeypatch, [key(pg.K_l)], [key(pg.K_RETURN)])
+    loaded = edit_character(screen)
+    assert loaded.joints == project.joints
+    events(monkeypatch, [pg.event.Event(pg.DROPFILE, file=str(paths[1]))], [key(pg.K_RETURN)])
+    assert edit_character(screen).joints == project.joints

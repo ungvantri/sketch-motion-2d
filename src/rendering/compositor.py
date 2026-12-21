@@ -30,10 +30,11 @@ def alpha_over(background, layer_bgra):
     return out.astype(np.uint8)
 
 
-def render_character(parts, skeleton, joints, deltas, background):
+def render_character(parts, skeleton, joints, deltas, background, *, forearms=None):
     """Biến dạng từng ảnh con theo tư thế mới rồi ghép lên nền.
 
-    Trả về (khung hình, alpha_tổng): alpha_tổng là vùng nhân vật để xét va chạm.
+    Trả về khung BGR và alpha toàn thân. Khi chơi đập chuột, giữ cả vùng alpha
+    cẳng tay và góc trên trái từng vùng trong cùng hệ tọa độ sân khấu.
     """
     h, w = background.shape[:2]
     frame = background.copy()
@@ -54,6 +55,8 @@ def render_character(parts, skeleton, joints, deltas, background):
         # Alpha tổng hợp theo đúng thứ tự ghép màu. Hai lớp mờ cộng dồn độ phủ.
         region = union[ys, xs]
         opacity = layer[..., 3]
+        if forearms is not None and name.startswith("forearm_"):
+            forearms[name[-1]] = (opacity, x0, y0)
         region[:] = opacity + cv2.multiply(region, 255 - opacity, scale=1 / 255)
     return frame, union
 

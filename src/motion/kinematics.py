@@ -28,11 +28,6 @@ def angle_diff(a, b):
     return normalize_angle(a - b)
 
 
-def clamp(value, low, high):
-    """Giới hạn biên độ góc khớp."""
-    return max(low, min(high, value))
-
-
 def forward_kinematics(start, length, angle_deg):
     """Điểm cuối B = A + L * (cos(theta), sin(theta))."""
     t = math.radians(angle_deg)

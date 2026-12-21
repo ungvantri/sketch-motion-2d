@@ -4,11 +4,15 @@ import math
 
 from src.motion.kinematics import angle_diff, bone_angle, vector_in_pixels
 
-ARM_BONES = {
+LIMB_BONES = {
     "upper_arm_r": ("shoulder_r", "elbow_r"),
     "forearm_r": ("elbow_r", "wrist_r"),
     "upper_arm_l": ("shoulder_l", "elbow_l"),
     "forearm_l": ("elbow_l", "wrist_l"),
+    "thigh_l": ("hip_l", "knee_l"),
+    "thigh_r": ("hip_r", "knee_r"),
+    "shin_l": ("knee_l", "ankle_l"),
+    "shin_r": ("knee_r", "ankle_r"),
 }
 ELBOW_LIMIT = 150  # khuỷu chỉ được gập tối đa +-150 độ so với cánh tay trên
 LEAN_LIMIT = 25  # thân chỉ được nghiêng tối đa 25 độ
@@ -24,7 +28,7 @@ def landmarks_to_angles(points, frame_w, frame_h):
     thay vì giật về góc ảnh.
     """
     angles = {}
-    for bone, (a, b) in ARM_BONES.items():
+    for bone, (a, b) in LIMB_BONES.items():
         if points.get(a) is None or points.get(b) is None:
             continue
         dx, dy = vector_in_pixels(points[a], points[b], frame_w, frame_h)
@@ -44,8 +48,9 @@ def landmarks_to_angles(points, frame_w, frame_h):
         hm = ((hips[0][0] + hips[1][0]) / 2, (hips[0][1] + hips[1][1]) / 2)
         sm = ((sh[0][0] + sh[1][0]) / 2, (sh[0][1] + sh[1][1]) / 2)
         dx, dy = vector_in_pixels(hm, sm, frame_w, frame_h)
-        lean = angle_diff(bone_angle(dx, dy), -90)
-        angles["torso"] = -90 + max(-LEAN_LIMIT, min(LEAN_LIMIT, lean))
+        if math.hypot(dx, dy) > 1e-6:
+            lean = angle_diff(bone_angle(dx, dy), -90)
+            angles["torso"] = -90 + max(-LEAN_LIMIT, min(LEAN_LIMIT, lean))
 
     valid = {s for s in ("r", "l") if f"forearm_{s}" in angles}
     return angles, valid

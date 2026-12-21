@@ -1,6 +1,7 @@
 """Theo dõi điểm mốc cơ thể: làm mượt, xử lý điểm mất và đọc webcam bằng MediaPipe."""
 
 import os
+import time
 
 # id điểm mốc của MediaPipe Pose -> tên khớp của nhân vật.
 # Ảnh webcam được LẬT GƯƠNG: tay phải của người dùng hiện ở bên phải màn hình,
@@ -14,6 +15,10 @@ LANDMARKS = {
     13: "elbow_l",
     15: "wrist_l",
     23: "hip_l",
+    25: "knee_l",
+    26: "knee_r",
+    27: "ankle_l",
+    28: "ankle_r",
 }
 
 # Các điểm bổ sung chỉ dùng cho hình xem trước, không đổi cách điều khiển nhân vật.
@@ -22,10 +27,6 @@ PREVIEW_LANDMARKS = {
     0: "nose",
     19: "index_l",
     20: "index_r",
-    25: "knee_l",
-    26: "knee_r",
-    27: "ankle_l",
-    28: "ankle_r",
     31: "toe_l",
     32: "toe_r",
 }
@@ -83,7 +84,11 @@ class PoseTracker:
             num_poses=1,
         )
         self.landmarker = vision.PoseLandmarker.create_from_options(options)
-        self.cap = cv2.VideoCapture(camera_index)
+        try:
+            self.cap = cv2.VideoCapture(camera_index)
+        except Exception:
+            self.landmarker.close()
+            raise
         if not self.cap.isOpened():
             self.close()
             raise RuntimeError("Không mở được webcam.")
@@ -100,7 +105,7 @@ class PoseTracker:
             return None, {}
         rgb = self.cv2.cvtColor(frame, self.cv2.COLOR_BGR2RGB)
         image = self.mp.Image(image_format=self.mp.ImageFormat.SRGB, data=rgb)
-        self.t_ms += 33  # mốc thời gian tăng dần
+        self.t_ms = max(self.t_ms + 1, time.monotonic_ns() // 1_000_000)
         result = self.landmarker.detect_for_video(image, self.t_ms)
         points = {}
         if result.pose_landmarks:

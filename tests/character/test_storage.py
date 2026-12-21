@@ -1,0 +1,48 @@
+"""Lưu vị trí khớp, mặt nạ và ảnh mà không mở thiết bị hay chạy lại mô hình."""
+
+import json
+
+import numpy as np
+import pytest
+
+from src.character.project import open_character
+from src.character.storage import load_character, save_character
+from src.paths import DRAWINGS
+
+
+def test_round_trip_mask_and_edited_joints(tmp_path):
+    project = open_character()
+    project.joints["elbow_l"] = (121.5, 200.25)
+    project.prepared.mask[180:185, 197:201] = 0
+    project.source = "webcam"
+    project.mode = "whack"
+    path = save_character(project, "sunset", tmp_path / "nhân vật")
+    restored = load_character(path)
+    assert restored.scene == "sunset" and restored.origin == "sample"
+    assert restored.source is None and restored.mode is None
+    assert np.array_equal(restored.prepared.mask, project.prepared.mask)
+    assert np.array_equal(restored.prepared.original, project.prepared.original)
+    assert restored.joints == project.joints
+    assert restored.estimate.joints == project.estimate.joints
+    assert save_character(restored, "galaxy", path.parent) != path
+
+
+def test_photo_survives_save_and_reopen(tmp_path):
+    project = open_character(DRAWINGS / "sample_paper_photo.jpg", photo=True, auto=True)
+    restored = load_character(save_character(project, "valley", tmp_path))
+    assert restored.prepared.photo
+    assert np.array_equal(restored.prepared.rgba, project.prepared.rgba)
+    assert not list(tmp_path.glob("*.tmp"))
+
+
+@pytest.mark.parametrize("field", ["joints", "original", "mask", "format", "scene"])
+def test_invalid_save_is_rejected(tmp_path, field):
+    path = save_character(open_character(), "valley", tmp_path)
+    data = json.loads(path.read_text(encoding="utf8"))
+    if field == "joints":
+        data["joints"]["hip"] = [100000, 3]
+    else:
+        data[field] = "invalid"
+    path.write_text(json.dumps(data), encoding="utf8")
+    with pytest.raises(ValueError, match="Tệp nhân vật"):
+        load_character(path)

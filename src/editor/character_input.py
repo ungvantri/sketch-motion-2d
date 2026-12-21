@@ -7,6 +7,8 @@ import pygame as pg
 from src.character.image_io import load_image
 from src.character.mochi import mochi
 from src.character.preparation import WORK_SIZE
+from src.character.project import Project
+from src.character.storage import EXTENSION, load_character
 from src.editor.canvas import DrawingCanvas
 from src.editor.controls import (
     BACK,
@@ -18,6 +20,7 @@ from src.editor.controls import (
     history_buttons,
     sheet,
 )
+from src.paths import SAVED_CHARACTERS
 from src.ui.display import bgr_to_surface
 from src.ui.studio import (
     ACCENT,
@@ -55,13 +58,14 @@ COLORS = (
 
 OPEN_HINTS = [
     ("O", "Mở hình vẽ trên máy"),
+    ("L", "Mở nhân vật đã lưu"),
     ("P", "Mở ảnh giấy và lọc bóng"),
     ("Kéo thả", "Thả tệp ảnh vào cửa sổ"),
     ("Esc", "Thoát SketchMotion"),
 ]
 
 
-def _select_path():
+def _select_path(saved=False):
     from tkinter import TclError, Tk, filedialog
 
     try:
@@ -70,8 +74,11 @@ def _select_path():
         try:
             return filedialog.askopenfilename(
                 parent=window,
-                title="Chọn hình vẽ",
-                filetypes=[("Ảnh", "*.png *.jpg *.jpeg *.bmp *.webp"), ("Tất cả", "*.*")],
+                title="Mở nhân vật" if saved else "Chọn hình vẽ",
+                initialdir=str(SAVED_CHARACTERS) if saved and SAVED_CHARACTERS.is_dir() else None,
+                filetypes=[("Nhân vật", "*.sketchmotion")]
+                if saved
+                else [("Ảnh", "*.png *.jpg *.jpeg *.bmp *.webp"), ("Tất cả", "*.*")],
             )
         finally:
             window.destroy()
@@ -79,10 +86,12 @@ def _select_path():
         raise OSError("Không mở được hộp chọn ảnh.") from err
 
 
-def _open(ui, event):
+def _open(ui, event, saved=False):
     try:
-        path = event.file if event.type == pg.DROPFILE else _select_path()
+        path = event.file if event.type == pg.DROPFILE else (_select_path(True) if saved else _select_path())
         if path:
+            if saved or str(path).lower().endswith(EXTENSION):
+                return load_character(path)
             drawing = load_image(path)
             if drawing.shape[2] == 4 and not drawing[..., 3].any():
                 raise ValueError
@@ -90,7 +99,7 @@ def _open(ui, event):
     except ImportError:
         ui.notify("Thiếu Tk. Hãy kéo ảnh vào cửa sổ.")
     except (ValueError, OSError, cv2.error):
-        ui.notify("Không đọc được hình. Hãy chọn ảnh khác.")
+        ui.notify("Không đọc được tệp. Hãy chọn lại ảnh hoặc nhân vật.")
     return None
 
 
@@ -120,6 +129,7 @@ def welcome(ui):
         keycap(s, shortcut, r.right - (40 if shortcut == "Enter" else 32), r.centery, not idx)
     icon(s, "drop", x + 12, 587, MUTED, 21)
     label(s, "Hoặc thả ảnh PNG, JPG, WebP vào cửa sổ.", x + 33, 587, 15, MUTED)
+    ui.button("load_saved", (84, 628, 275, 45), "Mở nhân vật đã lưu  (L)", "folder", "outline", size=15)
     frame = pg.Rect(530, 85, 631, 556)
     r = pg.Rect(725, 645, 252, 48)
     art_hover = ui.zone("cover", frame.inflate(-68, -60))
@@ -186,9 +196,12 @@ def choose_character(screen, photo=False, start=True, previous=None):
         else:
             draw_canvas(ui, canvas, color, size, erase)
         for e, pos, action, key in ui.events():
-            if e.type == pg.DROPFILE or key in (pg.K_o, pg.K_p) or action in ("open", "photo"):
+            saved = start and (key == pg.K_l or action == "load_saved")
+            if saved or e.type == pg.DROPFILE or key in (pg.K_o, pg.K_p) or action in ("open", "photo"):
                 tool = None
-                selected = _open(ui, e)
+                selected = _open(ui, e, True) if saved else _open(ui, e)
+                if isinstance(selected, Project):
+                    return selected, False, "saved"
                 if selected is not None:
                     return selected, photo or key == pg.K_p or action == "photo", "file"
             elif start:

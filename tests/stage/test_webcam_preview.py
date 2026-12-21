@@ -119,3 +119,34 @@ def test_play_pause_and_switch_closes_preview(screen, app, monkeypatch):
         tracker.close.assert_called_once()
     assert colors[0] == colors[1] == (105, 60, 9)
     assert colors[2] != colors[1]
+
+
+def test_outside_wrist_is_never_valid_and_knee_drives_leg(app):
+    frame = np.zeros((240, 320, 3), np.uint8)
+    points = {
+        "elbow_r": ((0.6, 0.5), 0.95),
+        "wrist_r": ((1.2, 0.4), 0.99),
+        "knee_l": ((0.3, 0.7), 0.9),
+        "ankle_l": ((0.3, 0.9), 0.9),
+    }
+    with patch("src.motion.webcam.PoseTracker") as factory:
+        factory.return_value.read.return_value = frame, points
+        source = WebcamSource(app, "test")
+        angles, _, valid = source.get(app, 0, None, {})
+        assert not valid and "wrist_r" not in source.preview_points
+        assert angles["shin_l"] == 90
+
+
+def test_camera_loss_releases_device_and_allows_retry(screen, app, monkeypatch):
+    frames = iter([[], [pg.event.Event(pg.KEYDOWN, key=pg.K_TAB)], [pg.event.Event(pg.QUIT)]])
+    monkeypatch.setattr(pg.event, "get", lambda: next(frames))
+    lost, recovered = Mock(), Mock()
+    lost.get.side_effect = RuntimeError("Camera disconnected")
+    recovered.get.return_value = ({}, app.root0, set())
+    recovered.preview = None
+    recovered.name = "webcam"
+    cameras = iter([lost, recovered])
+    run_app(app, {"mouse": MouseSource(app)}, first="webcam", webcam_factory=lambda: next(cameras))
+    lost.close.assert_called_once()
+    recovered.get.assert_called_once()
+    recovered.close.assert_called_once()

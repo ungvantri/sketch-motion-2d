@@ -34,7 +34,7 @@ def motion_at(motion, t):
 
 
 class PresetSource:
-    """Phát động tác có sẵn, luân phiên mỗi 3 giây (dùng khi chưa có webcam)."""
+    """Mỗi đoạn kéo dài ba giây. Giữ cùng giao diện dữ liệu với webcam và chuột."""
 
     name = "động tác mẫu"
 
@@ -42,8 +42,21 @@ class PresetSource:
         self.motion = motion
 
     def get(self, app, t, mouse, keys):
-        actions = [wave_right_arm, bend_elbow] + (
-            [lambda x: motion_at(self.motion, x)] if self.motion else []
-        )
-        angles = actions[int(t // 3) % len(actions)](t)
-        return angles, app.root0, {"r", "l"}
+        phase, local = divmod(t, 3.0)
+        step = int(phase) % (5 if self.motion else 4)
+        root = app.root0
+        if step == 0:
+            angles = wave_right_arm(local)
+        elif step == 1:
+            angles = bend_elbow(local)
+        elif step == 2:
+            angles = {"upper_arm_l": 180, "forearm_l": 180, "upper_arm_r": 0, "forearm_r": 0}
+        elif step == 3:
+            angles = dict.fromkeys(("upper_arm_l", "forearm_l", "upper_arm_r", "forearm_r"), 90)
+        else:
+            angles = motion_at(self.motion, local)
+        if step == 3 or app.mode == "obstacle":
+            # Một chu kỳ qua cả hai bên rồi trở về giữa, không nhảy khi chuyển đoạn.
+            dx = app.W * 0.20 * math.sin(2 * math.pi * local / 3)
+            root = (app.root0[0] + dx, app.root0[1])
+        return angles, root, {"r", "l"}

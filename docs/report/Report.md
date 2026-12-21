@@ -491,7 +491,7 @@ Khi dựng ảnh, hệ thống lấy mẫu màu và alpha của từng ảnh con
 
 ### 3.2.6. Liên kết chuyển động với hai trò chơi
 
-**Đập chuột.** Vùng tay dùng để xét chạm phải đi theo ảnh bàn tay sau biến đổi. Nếu hình vẽ có bàn tay nhô ra khỏi cổ tay, chỉ dùng điểm cổ tay có thể bỏ sót trường hợp đầu ngón tay đã chạm mục tiêu. Vị trí sử dụng để xét chạm và hình ảnh người chơi nhìn thấy phải thuộc cùng một khung hình. Trò chơi cần phân biệt lần chạm mới với việc tay tiếp tục nằm trên cùng mục tiêu.
+**Đập chuột.** [Bộ ghép](../../src/rendering/compositor.py) giữ vùng alpha của từng cẳng tay sau biến đổi cùng vị trí góc trên trái. [Trò chơi](../../src/games/whack_a_mole.py) chiếu từng điểm lên hướng cẳng tay. Vùng bàn tay được ước lượng từ 15% cuối đoạn khuỷu → cổ tay đến hết ngón tay. Phép thử chỉ tính pixel có alpha lớn hơn 10/255 nằm trong mục tiêu bán kính 30 px, thuộc tay có dữ liệu hợp lệ. Đây là ngưỡng dùng thử trên nhân vật mẫu. Mỗi khung được chấm tối đa một lần. Nếu hình vẽ có bàn tay nhô ra khỏi cổ tay, chỉ dùng điểm cổ tay có thể bỏ sót trường hợp đầu ngón tay đã chạm mục tiêu. Vị trí sử dụng để xét chạm và hình ảnh người chơi nhìn thấy phải thuộc cùng một khung hình. Trò chơi cần phân biệt lần chạm mới với việc tay tiếp tục nằm trên cùng mục tiêu.
 
 **Vượt chướng ngại vật.** Khi nhân vật dịch chuyển, vùng tương tác cần cập nhật cả độ dời gốc hông lẫn tư thế các bộ phận liên quan. Nếu hình nhân vật đã tránh sang một bên nhưng vùng va chạm vẫn ở vị trí ban đầu, kết quả tính điểm sẽ khác với diễn biến trên màn hình. Trong bản thử, mỗi 50 khung hình sinh một vật cản 60 × 60 px rơi 5 px mỗi khung. Hộp bao chỉ giúp loại nhanh trường hợp không giao. Trò chơi kiểm tra thêm vùng alpha sau biến đổi lớn hơn 10/255 trong hình vuông đang hiển thị. Va chạm đầu tiên làm vật cản đổi sang đỏ và tăng bộ đếm một lần. Nếu chưa chạm và cạnh trên vật cản đã qua đáy nhân vật, người chơi nhận một điểm. Khi không thấy vùng nhân vật, trò chơi bỏ qua tính điểm. Nhóm cần xác nhận ngưỡng và luật điểm này.
 
@@ -607,7 +607,7 @@ SketchMotion được cài đặt bằng Python với NumPy, OpenCV và PyGame. 
 
 **Dựng tư thế gốc từ hình vẽ.** [`Project.detect()`](../../src/character/project.py) chuyển ảnh màu và mặt nạ đã chỉnh cho [`src/rigging/image_pose.py`](../../src/rigging/image_pose.py). Tệp này nạp [RTMPose-M](https://github.com/open-mmlab/mmpose/blob/main/configs/body_2d_keypoint/rtmpose/README.md) từ `rtmpose-m.onnx` bằng ONNX Runtime trên CPU. Từ 17 mốc dự đoán, ứng dụng giữ 12 mốc ở các chi và tính thêm tâm hông, cổ và đỉnh đầu. Sau khi người dùng chỉnh 15 khớp, [`Skeleton`](../../src/rigging/skeleton.py) xác định chiều dài và hướng gốc của 10 xương. Chế độ mẫu Mochi dùng bộ khớp đã đặt sẵn trong [`src/character/mochi.py`](../../src/character/mochi.py).
 
-**Đo chuyển động của người chơi.** [`src/motion/webcam_tracking.py`](../../src/motion/webcam_tracking.py) nạp `pose_landmarker_lite.task` bằng MediaPipe Pose Landmarker Lite [\[9\]](#tl-9) và theo dõi một người trong chế độ video. Trong 33 mốc đầu ra, ứng dụng chọn tối đa 17 mốc để [vẽ xương lên ảnh lật gương](../../src/stage/webcam_preview.py). [`WebcamSource.get()`](../../src/motion/webcam.py) lọc và làm mượt 8 mốc gồm hai vai, hai khuỷu, hai cổ tay và hai hông. [`pose_mapping.py`](../../src/motion/pose_mapping.py) tính góc tay, độ nghiêng thân và độ dịch ngang của hông. Các mốc gối và cổ chân hiện chỉ phục vụ hình xem trước.
+**Đo chuyển động của người chơi.** [`src/motion/webcam_tracking.py`](../../src/motion/webcam_tracking.py) nạp `pose_landmarker_lite.task` bằng MediaPipe Pose Landmarker Lite [\[9\]](#tl-9) và theo dõi một người trong chế độ video. Trong 33 mốc đầu ra, ứng dụng chọn tối đa 17 mốc để [vẽ xương lên ảnh lật gương](../../src/stage/webcam_preview.py). [`WebcamSource.get()`](../../src/motion/webcam.py) lọc và làm mượt 12 mốc gồm hai vai, hai khuỷu, hai cổ tay, hai hông, hai đầu gối và hai cổ chân. [`pose_mapping.py`](../../src/motion/pose_mapping.py) tính góc tay và chân, độ nghiêng thân và độ dịch ngang của hông. Hướng hông → gối điều khiển đùi, hướng gối → cổ chân điều khiển cẳng chân. Mỗi đoạn dùng chiều dài trên hình vẽ.
 
 **Ghép chuyển động với nhân vật.** [`StageSession.step()`](../../src/stage/session.py) áp các góc vừa tính lên cây xương của hình vẽ. Chẳng hạn, khi người chơi gập khuỷu, hướng cẳng tay lấy từ webcam còn chiều dài cẳng tay và điểm neo lấy từ nhân vật. Bản đồ [thư mục, tệp nguồn và hàm xử lý](bao_cao_nguyen_quang_vinh.md#ma-nguon) cho phép tra cứu từng khâu của Bảng 4.1. [Hướng dẫn chạy thử](bao_cao_nguyen_quang_vinh.md#chay-thu) chỉ cách kiểm tra nguồn khớp trong dữ liệu xuất.
 
@@ -706,6 +706,8 @@ Không thấy điểm hở nền trong vùng đo tại khuỷu với bốn mức
 
 **Hình 4.3. Khuỷu tay phải gập 90° với overlap bằng 0, 3, 6 và 10 điểm ảnh**
 
+Xem thêm [10 mặt nạ bộ phận, cẳng tay trước và sau xoay, biên khuỷu và chuỗi tọa độ](../experiments/2026-12-22/motion_details/ket_qua.md).
+
 ### 4.2.4. Làm mượt và xử lý mất điểm mốc (KT05)
 
 Do chưa thu được dữ liệu từ webcam thật, phần này dùng điểm mốc mô phỏng. Một điểm đứng yên với nhiễu Gaussian độ lệch chuẩn 0,01 (tương đương 6,4 điểm ảnh trên khung hình rộng 640) được làm mượt với các hệ số alpha khác nhau. Độ trễ đo bằng số khung hình để đạt 90% bước nhảy 64 điểm ảnh.
@@ -762,13 +764,13 @@ Biến dạng và hòa trộn từng ảnh con trên toàn khung mất trung bì
 
 ### 4.2.7. Hai trò chơi
 
-Bot đập trúng 131 mục tiêu trong 600 khung hình. Ở trò vượt chướng ngại vật, bot né 14 vật và chạm 2 lần trong 900 khung hình. Các con số này kiểm tra vòng lặp, chưa phản ánh khả năng của người chơi thật.
+Sau khi dùng alpha của bàn tay, [lần chạy ngày 22/12/2026](../experiments/2026-12-22/gameplay/ket_qua.md) ghi nhận bot đập trúng 153 mục tiêu trong 600 khung hình. Ở trò vượt chướng ngại vật, bot né 14 vật và chạm 2 lần trong 900 khung hình. Các con số này kiểm tra vòng lặp, chưa phản ánh khả năng của người chơi thật.
 
 Ở KT08, cùng một vật cản rơi qua thân nhân vật. Đứng yên ghi nhận một va chạm và không có điểm né. Giữ phím phải 20 khung làm mép trái vùng tương tác dịch từ 350 đến 510 px, kết quả là một điểm né và không va chạm. Một vật thử rộng 4 px đi trong khe chân không bị tính là chạm. Xem [ảnh đối chiếu](../experiments/2026-12-20/mask_and_collision/va_cham_va_ne.png).
 
 <a id="hinh-44"></a>
 
-![Hình 4.4. Màn hình trò chơi đập chuột (trái) và vượt chướng ngại vật (phải)](../experiments/2026-12-20/gameplay/man_hinh_game.png)
+![Hình 4.4. Màn hình trò chơi đập chuột (trái) và vượt chướng ngại vật (phải)](../experiments/2026-12-22/gameplay/man_hinh_game.png)
 
 **Hình 4.4. Màn hình trò chơi đập chuột (trái) và vượt chướng ngại vật (phải)**
 
@@ -785,6 +787,8 @@ Cài các thư viện và chạy `python -m tools.download_models` một lần. 
 Dùng Tab để đối chiếu ảnh gốc và mặt nạ. Chuột trái dùng công cụ đang chọn, chuột phải xóa nhanh. Nhấn Z để hoàn tác hoặc Y để làm lại. Chọn **Tự nhận khớp**, kiểm tra các điểm cam, kéo khớp để sửa rồi xác nhận. Mochi dùng bộ khớp và mười lớp vẽ có sẵn. Khi mặt nạ mẫu thay đổi, ứng dụng cắt lại các phần từ ảnh.
 
 Trên sân khấu, phím 1, 2, 3 lần lượt mở xem thử, đập chuột và né vật cản. Tab chuyển nguồn điều khiển. Khi chọn Webcam, ảnh lật gương và khung xương xuất hiện ở góc trên bên phải, ngoài vùng trò chơi. Các mốc trên ảnh lấy từ cùng khung hình trước khi làm mượt. Những điểm có độ tin cậy dưới 0,5 hoặc nằm ngoài khung được bỏ qua cùng đoạn xương liên quan. Khi dùng chuột, phím mũi tên trái và phải di chuyển nhân vật. Có ba phông nền gồm thung lũng ban ngày, hoàng hôn và đêm trăng. Phím cách tạm dừng, Backspace quay lại chỉnh khớp, F1 mở trợ giúp. Nút **Trang chủ** trên thanh trên cùng hoặc phím Home đưa người dùng về màn hình chọn nhân vật. Khi tạm dừng, người dùng có thể chọn **Trang chủ** hoặc **Tiếp tục** ngay trong hộp thoại. Xem [hướng dẫn xuất dữ liệu](../../README.md) và [ảnh các bước](../experiments/2026-12-20/editor_and_webcam/ket_qua.md).
+
+Ở sân khấu, nhấn **Ctrl+S** để lưu một bản `.sketchmotion` trong `outputs/characters/`. Phím **L** trên màn hình đầu cho phép mở lại ảnh gốc, mặt nạ, khớp và phông nền. Không lưu video hoặc tự khởi động lại webcam. [Minh chứng giao diện và cách kiểm tra](../experiments/2026-12-22/character_editor/ket_qua.md).
 
 ## 4.4. Tổng hợp theo yêu cầu chức năng
 
@@ -803,7 +807,7 @@ Trên sân khấu, phím 1, 2, 3 lần lượt mở xem thử, đập chuột v�
 | CN07 | Đạt | KT07 và chạy tích hợp (mục 4.2.7). |
 | CN08 | Đạt | KT08 và chạy tích hợp (mục 4.2.7). |
 
-Toàn bộ 103 kiểm thử tự động của dự án đều đạt trên máy có đủ mô hình (`python -m pytest tests -q`). Các hạn chế chính còn lại là chưa kiểm chứng với webcam và hình vẽ tay thật, như đã nêu ở mục 4.2.8.
+Cả 123 kiểm thử tự động ngày 22/12/2026 đều đạt trên máy có đủ mô hình (`python -m pytest tests -q`). Các hạn chế chính còn lại là chưa kiểm chứng với webcam và hình vẽ tay thật, như đã nêu ở mục 4.2.8.
 
 <a id="phan-5"></a>
 
@@ -837,7 +841,7 @@ SketchMotion chuyển hình vẽ tĩnh thành nhân vật 2D có thể hiệu ch
 
 - Dùng bộ lọc thích ứng tốc độ (như bộ lọc One Euro) thay cho làm mượt hàm mũ cố định để giảm đồng thời độ rung và độ trễ.
 
-- Mở rộng gợi ý khớp cho các tư thế và dáng nhân vật khác, và cho phép lưu hoặc nạp nhân vật đã dựng xương.
+- Mở rộng gợi ý khớp cho các tư thế và dáng nhân vật khác.
 
 - Bổ sung thêm trò chơi và đánh giá khả năng sử dụng với người chơi thật.
 

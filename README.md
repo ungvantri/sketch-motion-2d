@@ -69,9 +69,19 @@ Trên Windows, nếu dùng môi trường ảo đã cài trong thư mục dự �
 | Khung xương | Xem phương pháp đã dùng, rê chuột xem tên khớp. Kiểm tra các điểm cam và kéo để chỉnh. `R` đặt lại, `H` ẩn hoặc hiện xương. |
 | Sân khấu | `1` xem thử, `2` đập chuột, `3` né vật cản. `Tab` đổi nguồn. Khi dùng chuột, phím trái và phải dịch nhân vật. Chọn phông thung lũng ban ngày, hoàng hôn hoặc đêm trăng. `Space` tạm dừng hoặc tiếp tục. **Sửa khớp** giữ ảnh, mặt nạ và lựa chọn sân khấu, lượt chơi bắt đầu lại. |
 
-Dùng `Enter` để sang bước tiếp theo, `Backspace` để quay lại, `F1` để xem trợ giúp và `Esc` để thoát. Bấm **Trang chủ**, logo SketchMotion hoặc phím `Home` để quay về màn hình chọn nhân vật. Khi [tạm dừng](docs/experiments/2026-12-20/editor_and_webcam/paused.png), chọn **Trang chủ** để kết thúc lượt chơi hoặc **Tiếp tục** để chơi tiếp. Về trang chủ từ sân khấu sẽ bỏ các chỉnh sửa chưa xuất.
+Dùng `Enter` để sang bước tiếp theo, `Backspace` để quay lại, `F1` để xem trợ giúp và `Esc` để thoát. Bấm **Trang chủ**, logo SketchMotion hoặc phím `Home` để quay về màn hình chọn nhân vật. Khi [tạm dừng](docs/experiments/2026-12-20/editor_and_webcam/paused.png), chọn **Trang chủ** để kết thúc lượt chơi hoặc **Tiếp tục** để chơi tiếp. Về trang chủ từ sân khấu sẽ bỏ các chỉnh sửa chưa lưu.
 
 [Vùng vẽ](docs/experiments/2026-12-20/editor_and_webcam/drawing.png) · [Tách nền](docs/experiments/2026-12-20/editor_and_webcam/mask.png) · [Sửa khớp](docs/experiments/2026-12-20/editor_and_webcam/skeleton.png) · [Sân khấu](docs/experiments/2026-12-20/editor_and_webcam/stage.png)
+
+## Lưu và mở lại nhân vật
+
+[Xem vị trí nút mở và lưu](docs/experiments/2026-12-22/character_editor/ket_qua.md)
+
+1. Trong **Sân khấu**, bấm **Lưu** hoặc `Ctrl+S`. Mỗi lần lưu tạo một tệp `.sketchmotion` riêng trong `outputs/characters/`.
+2. Bấm `Home` rồi chọn **Mở nhân vật đã lưu** hoặc nhấn `L`. Bạn cũng có thể thả tệp vào màn hình chọn ảnh, hoặc mở bằng `python main.py --image "duong-dan.sketchmotion"`.
+3. Kiểm tra khớp đã chỉnh và nhấn `Enter` để tiếp tục. `Backspace` quay lại sửa mặt nạ.
+
+Tệp này chứa ảnh gốc, mặt nạ, khớp gợi ý, khớp đã chỉnh và phông nền. Điểm của lượt trước và video webcam không được lưu. Ảnh cá nhân nằm trong tệp, vì vậy hãy kiểm tra trước khi chia sẻ. Git bỏ qua tệp này.
 
 ## Nhận khớp trên máy
 
@@ -80,12 +90,16 @@ Dùng `Enter` để sang bước tiếp theo, `Backspace` để quay lại, `F1`
 | Muốn kiểm tra | Tệp mô hình | Mã xử lý |
 | --- | --- | --- |
 | Khớp trên hình vẽ | `assets/models/rtmpose-m.onnx` | [RTMPose-M](src/rigging/image_pose.py) lấy 12 trong 17 mốc. Ứng dụng tính thêm 3 điểm để tạo 15 khớp và [10 xương](src/rigging/skeleton.py). |
-| Tư thế người qua webcam | `assets/models/pose_landmarker_lite.task` | [MediaPipe Pose Landmarker Lite](src/motion/webcam_tracking.py) trả 33 mốc. [WebcamSource](src/motion/webcam.py) chọn tối đa 17 mốc để [vẽ lên video](src/stage/webcam_preview.py), trong đó 8 mốc dùng để [điều khiển tay, thân và hông](src/motion/pose_mapping.py). |
+| Tư thế người qua webcam | `assets/models/pose_landmarker_lite.task` | [MediaPipe Pose Landmarker Lite](src/motion/webcam_tracking.py) trả 33 mốc. [WebcamSource](src/motion/webcam.py) chọn tối đa 17 mốc để [vẽ lên video](src/stage/webcam_preview.py), trong đó 12 mốc dùng để [điều khiển tay, chân, thân và hông](src/motion/pose_mapping.py). |
 
 - **Ảnh tĩnh** dùng [RTMPose-M](https://github.com/open-mmlab/mmpose/blob/main/configs/body_2d_keypoint/rtmpose/README.md) qua ONNX Runtime trên CPU. Nên chọn ảnh một nhân vật toàn thân, tương phản với nền. Hệ thống lấy 12 điểm tay và chân, tính thêm hông giữa, cổ và đỉnh đầu cho 10 xương. Xem [mã nhận diện](src/rigging/image_pose.py).
 - **Khi khó nhận diện**, ứng dụng hiển thị nguồn **Mặt nạ** hoặc **Khung mẫu** để người dùng chỉnh tay. Mochi dùng bộ khớp và các lớp vẽ sẵn. Muốn thử mô hình trên hình riêng, chọn **Mở hình vẽ**.
-- **Webcam** dùng [MediaPipe Pose Landmarker Lite](https://developers.google.com/edge/mediapipe/solutions/vision/pose_landmarker/python). Chọn nguồn Webcam hoặc chạy `python main.py --sample --source webcam`. Camera chỉ mở khi chọn nguồn này. [Góc trên bên phải](docs/experiments/2026-12-20/editor_and_webcam/webcam_simulated.png) hiển thị ảnh lật gương và xương theo tư thế của bạn. Nếu chưa rõ tư thế, hãy lùi lại để camera thấy đủ tay chân. Phím cách dừng cả chuyển động lẫn hình xem trước. Đổi sang Chuột hoặc Mẫu để tắt camera. Nếu mở thất bại, ứng dụng thông báo và chuyển về chuột.
+- **Webcam** dùng [MediaPipe Pose Landmarker Lite](https://developers.google.com/edge/mediapipe/solutions/vision/pose_landmarker/python). Chọn nguồn Webcam hoặc chạy `python main.py --sample --source webcam`. Camera chỉ mở khi chọn nguồn này. [Góc trên bên phải](docs/experiments/2026-12-22/character_editor/webcam_simulated.png) hiển thị ảnh lật gương và xương theo tư thế của bạn. Nếu chưa rõ tư thế, hãy lùi lại để camera thấy đủ tay chân. Phím cách dừng cả chuyển động lẫn hình xem trước. Đổi sang Chuột hoặc Mẫu để tắt camera. Nếu mở thất bại, ứng dụng thông báo và chuyển về chuột.
 - [Trình tải mô hình](tools/download_models.py) lấy trọng số từ OpenMMLab và Google, lưu trong `assets/models/`. Sau khi tải, cả hai nhánh chạy tại máy, không gửi ảnh đi. Dựng lại minh họa chỉ cần cài thêm `resvg-py` rồi chạy `python -m tools.art.generate`. Phông [Be Vietnam Pro](https://fonts.google.com/specimen/Be+Vietnam+Pro) kèm [giấy phép OFL](assets/ui/fonts/OFL-BeVietnamPro.txt).
+
+**Điều khiển toàn thân.** Đứng trong khung để thấy cả đầu gối và cổ chân. Khi webcam mất tín hiệu 30 khung liên tiếp, ứng dụng chuyển sang chuột. Chọn lại **Webcam** để kết nối lại. Nguồn **Mẫu** phát vẫy tay, gập khuỷu, dang tay và dịch ngang, sau đó phát chuỗi JSON nếu có.
+
+**Đập chuột.** Mục tiêu chỉ nhận chạm từ vùng bàn tay có độ phủ trên 10/255. [Kiểm thử](tests/games/test_whack_a_mole.py) gồm cả đầu ngón tay đã xoay, vùng bị xóa và hai tay cùng chạm.
 
 **Luật thử nghiệm CN08.** Vật cản màu cam 60 × 60 px xuất hiện mỗi 50 khung và rơi 5 px/khung. Chạm vùng alpha lớn hơn 10/255 làm vật đổi đỏ và ghi một va chạm. Vật qua đáy nhân vật mà chưa chạm được cộng một điểm. Cùng một vật không ghi điểm hai lần. Nhóm cần xác nhận luật và ngưỡng trước khi chốt.
 

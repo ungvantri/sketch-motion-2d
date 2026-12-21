@@ -8,6 +8,8 @@ Các ca dưới đây lấy từ [Bảng 3.3](../docs/report/Report.md#bang-33).
 
 [Tách nền](character/test_preparation.py), [sửa mặt nạ](editor/test_mask_editing.py) và [va chạm](games/test_obstacle_collisions.py) có [minh chứng KT01, KT02, KT08](../docs/experiments/2026-12-20/mask_and_collision/ket_qua.md). Chạy `python -m tools.experiments.mask_and_collision` để đo lại.
 
+[Lưu và mở nhân vật](character/test_storage.py) kiểm tra bảo toàn dữ liệu ảnh và khớp. [Điều hướng](stage/test_navigation.py) kiểm tra nút Lưu, Ctrl+S, phím L và kéo thả. [Ánh xạ](motion/test_pose_mapping.py) kiểm tra chuyển động của gối, cổ chân và tay. [Vùng tay](games/test_whack_a_mole.py) kiểm tra tiếp xúc bằng alpha sau khi xoay.
+
 Các bài kiểm thử được xếp theo phần cần kiểm tra. Mở [nhân vật](character/), [dựng xương](rigging/), [trình sửa](editor/), [chuyển động](motion/), [dựng hình](rendering/), [trò chơi](games/) hoặc [sân khấu](stage/).
 
 - [test_cli.py](stage/test_cli.py) kiểm tra tham số khởi chạy và nơi xuất kết quả.

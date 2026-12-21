@@ -64,3 +64,32 @@ def test_auto_invalid_count_exits_with_usage(arg):
     with pytest.raises(SystemExit) as err:
         main.main(["--sample", "--auto", arg])
     assert err.value.code == 2
+
+
+def test_auto_uses_saved_joints_without_running_detection(tmp_path, monkeypatch):
+    import json
+
+    from src.character.project import Project, open_character
+    from src.character.storage import save_character
+
+    project = open_character()
+    project.joints["wrist_r"] = (362, 215)
+    path = save_character(project, "sunset", tmp_path)
+    monkeypatch.setattr(Project, "detect", lambda self: pytest.fail("Đã lưu đủ khớp"))
+    main.main(
+        [
+            "--image",
+            str(path),
+            "--mode",
+            "preview",
+            "--auto",
+            "1",
+            "--save",
+            str(tmp_path),
+            "--export",
+            str(tmp_path),
+        ]
+    )
+    joints = json.loads((tmp_path / "character_joints.json").read_text(encoding="utf8"))
+    assert joints["wrist_r"] == [362, 215]
+    assert load_image(tmp_path / "preview_0000.png").shape == (600, 800, 3)

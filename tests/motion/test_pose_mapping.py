@@ -70,3 +70,12 @@ def test_angle_holder_keeps_angle_briefly_then_releases():
         assert h.update({}) == {"forearm_r": -60.0}
     assert h.update({}) == {}  # quá 3 khung: thả ra
     assert h.update({"forearm_r": -10.0}) == {"forearm_r": -10.0}  # có dữ liệu lại: nhận ngay
+
+
+def test_knees_drive_shins_without_affecting_hands():
+    points = pts(hip_l=(0.5, 0.5), knee_l=(0.5, 0.7), ankle_l=(0.25, 0.7))
+    angles, valid = landmarks_to_angles(points, 640, 480)
+    assert angles["thigh_l"] == 90 and angles["shin_l"] == 180
+    assert "thigh_r" not in angles and valid == {"r"}
+    points["ankle_l"] = None
+    assert "shin_l" not in landmarks_to_angles(points, 640, 480)[0]

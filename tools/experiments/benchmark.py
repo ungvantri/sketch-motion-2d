@@ -18,6 +18,7 @@ import numpy as np
 
 from src.character.background_removal import character_mask, make_bgra, make_rgba
 from src.character.image_filters import denoise, fix_lighting
+from src.character.image_io import save_image
 from src.games.autoplayer import BotSource
 from src.motion.kinematics import angle_diff, bone_angle, forward_kinematics
 from src.motion.pose_mapping import AngleHolder, landmarks_to_angles
@@ -514,6 +515,69 @@ def exp_joints():
 
 
 # ---------------------------------------------------------------- hai trò chơi và ảnh chụp màn hình
+def exp_motion_details():
+    """Minh chứng KT03–KT06 từ đúng các lớp, khớp và bộ lọc của ứng dụng."""
+    folder = experiment_folder("motion_details")
+    drawing = draw_character()
+    rgba = make_rgba(drawing, character_mask(drawing))
+    skeleton = Skeleton(REST_JOINTS)
+    parts = cut_parts(rgba, skeleton)
+    tiles = []
+    for name, part in parts.items():
+        x, y = part.origin
+        h, w = part.image.shape[:2]
+        mask = np.zeros(drawing.shape[:2], np.uint8)
+        mask[y : y + h, x : x + w] = part.image[..., 3]
+        tile = cv2.resize(mask, (160, 200), interpolation=cv2.INTER_AREA)
+        tiles.append(label(cv2.cvtColor(tile, cv2.COLOR_GRAY2BGR), name))
+    assert len(tiles) == 10
+    save_image(folder / "mat_na.png", np.vstack([np.hstack(tiles[:5]), np.hstack(tiles[5:])]))
+
+    forearm = parts["forearm_r"]
+    elbow = REST_JOINTS["elbow_r"]
+    arms = []
+    for angle in (0, -90):
+        matrix = part_matrix(forearm.anchor, elbow, angle)
+        arm = warp_part(forearm.image, matrix, 400, 500)
+        arms.append(arm[80:220, 260:400])
+    save_image(folder / "gap_tay.png", np.hstack(arms))
+
+    joints, deltas = skeleton.pose({"forearm_r": -90})
+    edges = []
+    for feather in (0, 2):
+        layers = cut_parts(rgba, skeleton, feather=feather)
+        frame, _ = render_character(layers, skeleton, joints, deltas, np.full_like(drawing, 60))
+        edges.append(cv2.resize(frame[155:215, 262:322], (240, 240), interpolation=cv2.INTER_NEAREST))
+    save_image(folder / "bien_khuyu.png", np.hstack(edges))
+
+    smooth = Smoother(alpha=0.5)
+    trace = []
+    for index, x in enumerate((0.5, 0.52, 0.48, 0.55, 0.59, None, 0.62, 0.60)):
+        raw = (x, 0.4) if x is not None else None
+        point = smooth.update("wrist_r", raw, 1.0 if raw else 0.0)
+        trace.append({"frame": index, "raw": raw, "filtered": point})
+    details = {
+        "elbow_xy": elbow,
+        "anchor_xy": forearm.anchor,
+        "wrist_after": joints["wrist_r"],
+        "samples": trace,
+    }
+    (folder / "toa_do.json").write_text(json.dumps(details, indent=2, default=float), encoding="utf8")
+    write_md(
+        folder / "ket_qua.md",
+        "KT03–KT06",
+        "Mặt nạ, khớp và chuyển động",
+        "Nhân vật áo trắng 400 × 500 px và 8 mẫu cổ tay mô phỏng.",
+        "`python -m tools.experiments.benchmark`",
+        "Có đủ 10 lớp, giữ khuỷu khi xoay và đánh dấu cổ tay bị mất.",
+        f"Khuỷu ở {elbow} px. Cổ tay từ {REST_JOINTS['wrist_r']} tới {tuple(round(v) for v in joints['wrist_r'])} px sau khi xoay −90°. "
+        "Xem [tọa độ và chuỗi làm mượt](toa_do.json). Mẫu số 5 mất dấu, mẫu số 6 bắt đầu lại.\n\n"
+        "![Mười mặt nạ cùng hệ tọa độ](mat_na.png)\n\n![Cẳng tay trước và sau xoay](gap_tay.png)\n\n"
+        "![Khớp phóng đại trước và sau làm mềm](bien_khuyu.png)",
+        "Đã thu đủ lớp và tọa độ. Hai ảnh khớp dùng cùng vùng cắt, lần lượt đặt feather bằng 0 và 2.",
+    )
+
+
 def exp_games():
     drawing = draw_character()
     mask = character_mask(drawing)
@@ -596,6 +660,7 @@ if __name__ == "__main__":
         exp_smoothing,
         exp_performance,
         exp_joints,
+        exp_motion_details,
         exp_games,
         run_tests,
     ):

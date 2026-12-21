@@ -2,6 +2,8 @@
 
 Các thư mục theo ngày giữ kết quả đã đo của từng lần chạy. Lệnh tái hiện dùng tên mô-đun hiện tại. Trước khi tổ chức lại mã nguồn, `tools/experiments/benchmark.py` nằm ở `tools/run_experiments.py` và `tools/experiments/mask_and_collision.py` nằm ở `tools/run_mask_and_collision_checks.py`.
 
+**Cập nhật ngày 22/12/2026.** Xem [lưu và mở lại nhân vật](2026-12-22/character_editor/ket_qua.md), [mười mặt nạ, khớp sau xoay và chuỗi tọa độ](2026-12-22/motion_details/ket_qua.md) và [điểm sau khi chuyển sang xét vùng tay](2026-12-22/gameplay/ket_qua.md). Tệp tổng hợp ở gốc là số liệu lịch sử của lần chạy trước.
+
 Mở thư mục theo **ngày chạy**, chọn **chức năng**, rồi đọc `ket_qua.md` bên cạnh các ảnh minh chứng.
 
 | Cần xem | Ví dụ ngày 20/12/2026 |

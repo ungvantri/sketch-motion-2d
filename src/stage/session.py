@@ -30,8 +30,7 @@ class StageSession:
         _, top, _, height = cv2.boundingRect(mask)
         feet = max(ankle[1] + 20, top + height + 12)
         self.root0 = (self.W / 2, self.H - (feet - hip[1]))
-        self.seed, self.last_box, self.joints, self.frame_no = seed, None, None, 0
-        self.game, self.mode = None, "preview"
+        self.seed, self.joints = seed, None
         self.source = None
         self.set_mode("preview")
 
@@ -79,11 +78,12 @@ class StageSession:
         """Xử lý một khung hình: tư thế -> biến dạng -> ghép lớp -> cập nhật game."""
         self.frame_no += 1
         joints, deltas = self.skel.pose(angles, root)
-        frame, alpha = render_character(self.parts, self.skel, joints, deltas, self.bg)
+        forearms = {} if self.mode == "whack" else None
+        frame, alpha = render_character(self.parts, self.skel, joints, deltas, self.bg, forearms=forearms)
         self.joints, self.last_box, self.last_alpha = joints, character_bbox(alpha), alpha
         text = MODE_NAMES[self.mode]
         if self.mode == "whack":
-            self.game.check_hands(joints, valid)
+            self.game.check_hands(joints, valid, forearms)
             draw_mole(frame, self.game.target)
             text += f" | Điểm: {self.game.score}"
         elif self.mode == "obstacle":

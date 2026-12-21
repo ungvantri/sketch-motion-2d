@@ -117,3 +117,12 @@ def test_webcam_reports_missing_model_clearly():
 
     with pytest.raises(FileNotFoundError):
         PoseTracker("khong_co_file.task")
+
+
+def test_preset_arms_and_side_steps(app):
+    preset = PresetSource(app)
+    angles, _, _ = preset.get(app, 6, None, {})
+    assert angles["upper_arm_l"] == 180 and angles["upper_arm_r"] == 0
+    right = preset.get(app, 9.75, None, {})[1]
+    left = preset.get(app, 11.25, None, {})[1]
+    assert left[0] < app.root0[0] < right[0] and left[1] == right[1]
