@@ -11,6 +11,18 @@ from src.character.image_io import load_image
 from src.paths import PROJECT_ROOT
 
 
+def test_unreadable_extra_motion_does_not_disable_other_modes(tmp_path, monkeypatch, capsys):
+    path = tmp_path / "bad.json"
+    path.write_text('{"fps":0,"frames":[]}', encoding="utf-8")
+    monkeypatch.setattr(main, "MOTION", path)
+    args = ["--sample", "--auto", "1", "--save", str(tmp_path)]
+    main.main([*args, "--preset", "dance"])
+    assert (tmp_path / "preview_0000.png").exists()
+    with pytest.raises(SystemExit) as error:
+        main.main([*args, "--preset", "file"])
+    assert error.value.code == 2 and "bad.json" in capsys.readouterr().err
+
+
 def test_headless_entry_point_does_not_import_pygame_or_tools(tmp_path):
     script = """
 import runpy

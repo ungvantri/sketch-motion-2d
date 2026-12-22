@@ -42,8 +42,8 @@ def warp_part(part_bgra, matrix, out_w, out_h):
     return np.clip(np.rint(out), 0, 255).astype(np.uint8)
 
 
-def warp_part_roi(part_bgra, matrix, out_w, out_h):
-    """Như warp_part nhưng chỉ tạo ảnh cho HỘP BAO của ảnh con sau khi biến đổi.
+def warp_part_roi(part_bgra, matrix, out_w, out_h, *, premultiplied=False):
+    """Chỉ nội suy trong hộp bao, giữ nguyên kiểu alpha của ảnh đầu vào.
 
     Ảnh con thường chỉ chiếm một vùng nhỏ của khung hình; xử lý cả khung cho từng ảnh con
     rất lãng phí. Trả về (ảnh vùng, x0, y0) với (x0, y0) là góc trên-trái của vùng trên khung,
@@ -51,7 +51,11 @@ def warp_part_roi(part_bgra, matrix, out_w, out_h):
     """
     h, w = part_bgra.shape[:2]
     corners = np.array([[-1, -1], [w, -1], [w, h], [-1, h]], float)
-    moved = corners @ matrix[:, :2].T + matrix[:, 2]  # 4 góc sau biến đổi
+    perspective = matrix.shape == (3, 3)
+    if perspective:
+        moved = cv2.perspectiveTransform(corners[None], matrix)[0]
+    else:
+        moved = corners @ matrix[:, :2].T + matrix[:, 2]
     x0 = max(int(np.floor(moved[:, 0].min())), 0)
     y0 = max(int(np.floor(moved[:, 1].min())), 0)
     x1 = min(int(np.ceil(moved[:, 0].max())) + 1, out_w)
@@ -59,6 +63,15 @@ def warp_part_roi(part_bgra, matrix, out_w, out_h):
     if x1 <= x0 or y1 <= y0:
         return None
     shifted = matrix.copy()
-    shifted[:, 2] -= (x0, y0)  # dời gốc tọa độ về góc vùng
-    roi = warp_part(part_bgra, shifted, x1 - x0, y1 - y0)
+    if perspective:
+        if not premultiplied:
+            raise ValueError("Chiếu phối cảnh cần ảnh con đã nhân alpha.")
+        shifted[:2] -= np.array([[x0], [y0]]) * shifted[2]
+        roi = cv2.warpPerspective(part_bgra, shifted, (x1 - x0, y1 - y0))
+    else:
+        shifted[:, 2] -= (x0, y0)
+        if premultiplied:
+            roi = cv2.warpAffine(part_bgra, shifted, (x1 - x0, y1 - y0))
+        else:
+            roi = warp_part(part_bgra, shifted, x1 - x0, y1 - y0)
     return roi, x0, y0

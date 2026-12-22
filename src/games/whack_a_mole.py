@@ -35,26 +35,68 @@ def hand_contact(joints, side, layer, target, radius):
 
 
 class WhackAMole:
+    ROUND_FRAMES = 45 * 30
+    FEEDBACK_FRAMES = 15
+
     def __init__(self, width, height, radius=30, seed=None, bounds=None):
         self.w, self.h, self.radius = width, height, radius
         # bounds=(x0, y0, x1, y1): vùng cho phép sinh mục tiêu (nên nằm trong tầm với của tay)
         self.bounds = bounds or (radius, radius, width - radius, height - radius)
         self.rng = random.Random(seed)
         self.score = 0
+        self.hits = self.misses = self.streak = self.best_streak = 0
+        self.remaining = self.ROUND_FRAMES
+        self.age = 0
+        self.feedback = None
+        self.shoulders = None
         self.target = None
         self._spawn(avoid=None)
 
+    @property
+    def finished(self):
+        return self.remaining <= 0
+
+    @property
+    def golden(self):
+        return (self.hits + self.misses + 1) % 5 == 0
+
+    @property
+    def lifetime(self):
+        # Mục tiêu thường tồn tại 2,5 giây lúc đầu. Giảm dần còn 1 giây.
+        return max(30, 75 - 5 * (self.hits // 5) - 12 * self.golden)
+
+    @property
+    def multiplier(self):
+        return min(3, 1 + self.streak // 3)
+
     def _spawn(self, avoid):
         """Tạo mục tiêu mới, cách vị trí 'avoid' ít nhất 2 bán kính."""
+        self.age = 0
+        candidates = []
         for _ in range(64):
             x = self.rng.randint(self.bounds[0], self.bounds[2])
             y = self.rng.randint(self.bounds[1], self.bounds[3])
+            if self.shoulders:
+                shoulder = min(self.shoulders, key=lambda p: math.dist(p, (x, y)))
+                # Để trống vùng mặt và thân, ưu tiên phía ngoài vai.
+                if self.shoulders[0][0] - self.reach * 0.32 < x < self.shoulders[1][0] + self.reach * 0.32:
+                    continue
+                if not self.reach * 0.35 <= math.dist(shoulder, (x, y)) <= self.reach:
+                    continue
+                candidates.append((x, y))
             if avoid is None or math.dist((x, y), avoid) > 2 * self.radius:
                 self.target = (x, y)
                 return
         # Với vùng nhỏ, có thể không tồn tại điểm cách tay hai bán kính.
         x0, y0, x1, y1 = self.bounds
-        self.target = max(((x, y) for x in (x0, x1) for y in (y0, y1)), key=lambda p: math.dist(p, avoid))
+        if not candidates and self.shoulders:
+            for sx, sy in self.shoulders:
+                for sign in (-1, 1):
+                    x = round(sx + sign * self.reach * 0.75)
+                    candidates.append((max(x0, min(x1, x)), max(y0, min(y1, round(sy)))))
+        if not candidates:
+            candidates = [(x, y) for x in (x0, x1) for y in (y0, y1)]
+        self.target = max(candidates, key=lambda p: math.dist(p, avoid)) if avoid else candidates[0]
 
     def update(self, hand):
         """hand = (x, y) tọa độ màn hình của tay, hoặc None nếu thiếu dữ liệu.
@@ -63,24 +105,59 @@ class WhackAMole:
         nên giữ tay tại chỗ không làm điểm tăng thêm (KT07).
         Trả về True nếu lần cập nhật này vừa đập trúng.
         """
-        if hand is None:  # tay bị che: không tính điểm giả (KT05)
+        if self.finished or hand is None:
             return False
         if math.dist(hand, self.target) <= self.radius:
-            self.score += 1
+            bonus = 3 if self.golden else 1
+            self.streak += 1
+            self.best_streak = max(self.streak, self.best_streak)
+            self.hits += 1
+            points = self.multiplier * bonus
+            self.score += points
+            self.feedback = (self.target, points, self.FEEDBACK_FRAMES)
             self._spawn(avoid=hand)
             return True
         return False
 
+    def advance(self, joints, valid, forearms):
+        if self.finished:
+            return
+        if self.shoulders:
+            # Cập nhật nơi sinh mục tiêu kế tiếp theo vai thật, giữ yên đích đang chơi.
+            self._set_reach(joints["shoulder_l"], joints["shoulder_r"])
+            if (
+                self.age == 0
+                and min(math.dist(self.target, p) for p in self.shoulders) > self.reach + self.radius
+            ):
+                self._spawn(None)
+        if self.feedback:
+            point, gain, ttl = self.feedback
+            self.feedback = (point, gain, ttl - 1) if ttl > 1 else None
+        if not self.check_hands(joints, valid, forearms):
+            self.age += 1
+            if self.age >= self.lifetime:
+                self.misses += 1
+                self.streak = 0
+                self.feedback = (self.target, 0, self.FEEDBACK_FRAMES)
+                self._spawn(self.target)
+        self.remaining -= 1
+
     @classmethod
     def within_reach(cls, width, height, left_shoulder, right_shoulder, arm_length, *, seed=None):
         """Giới hạn vùng xuất hiện của mục tiêu theo vai và tầm với ngắn hơn."""
-        reach = min(95, max(64, int(arm_length)))
-        rise = min(70, reach)
-        left, right = sorted((left_shoulder[0], right_shoulder[0]))
-        mid_y = round((left_shoulder[1] + right_shoulder[1]) / 2)
-        y = max(40 + rise, min(height - 40 - rise, mid_y))
-        bounds = (max(40, int(left - reach)), y - rise, min(width - 40, int(right + reach)), y + rise)
-        return cls(width, height, radius=30, seed=seed, bounds=bounds)
+        game = cls(width, height, radius=30, seed=seed)
+        game.reach = max(12, int(arm_length))
+        game._set_reach(left_shoulder, right_shoulder)
+        game._spawn(None)
+        return game
+
+    def _set_reach(self, left, right):
+        self.shoulders = sorted((left, right), key=lambda point: point[0])
+        rise = min(115, self.reach, max(0, self.h // 2 - 40))
+        y = max(40 + rise, min(self.h - 40 - rise, round((left[1] + right[1]) / 2)))
+        x0 = max(40, min(self.w - 40, int(self.shoulders[0][0] - self.reach)))
+        x1 = max(x0, min(self.w - 40, int(self.shoulders[1][0] + self.reach)))
+        self.bounds = (x0, y - rise, x1, y + rise)
 
     def check_hands(self, joints, valid, forearms):
         """Mỗi khung chỉ chấm một mục tiêu, kể cả khi cả hai tay đều chạm."""

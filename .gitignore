@@ -14,6 +14,10 @@ __pycache__/
 # Giữ thư mục trống trên Git. Dữ liệu riêng và ảnh xuất luôn ở máy.
 /assets/private/*
 !/assets/private/.gitkeep
+# Chỉ đưa clip mẫu có ghi nguồn và giấy phép vào Git.
+/test-app/*
+!/test-app/jumping-jacks.mp4
+!/test-app/README.md
 /outputs/*
 *.sketchmotion
 !/outputs/previews/
@@ -24,5 +28,5 @@ __pycache__/
 Thumbs.db
 .DS_Store
 
-# Trọng số RTMPose và MediaPipe tải riêng
+# Trọng số U²-NetP, RTMPose và MediaPipe tải riêng
 /assets/models/

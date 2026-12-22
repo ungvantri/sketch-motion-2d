@@ -119,8 +119,8 @@ def exp_foreground():
         "M1. Ngưỡng màu đơn giản (khác màu giấy là nhân vật)": lambda im: np.where(
             cv2.cvtColor(im, cv2.COLOR_BGR2GRAY) < 240, 255, 0
         ).astype(np.uint8),
-        "M2. Otsu + đổ nước, ảnh thô": lambda im: character_mask(im),
-        "M3. Chia nền sáng + trung vị bảo vệ nét + Otsu + đổ nước": lambda im: character_mask(
+        "M2. Tách theo biên ảnh, ảnh thô": lambda im: character_mask(im),
+        "M3. Chia nền sáng + trung vị bảo vệ nét + tách theo biên ảnh": lambda im: character_mask(
             denoise(fix_lighting(im))
         ),
     }

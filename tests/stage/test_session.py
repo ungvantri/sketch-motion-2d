@@ -96,6 +96,21 @@ def test_collision_box_follows_character(app):
     assert app.last_box[0] < x0 - 50  # vùng va chạm dời theo nhân vật
 
 
+def test_horizontal_limit_keeps_wide_head_and_feet_visible():
+    from src.character.project import open_character
+
+    project = open_character()
+    app = StageSession(project.prepared.drawing, project.joints, project.prepared.mask, sample=True)
+    source = MouseSource(app)
+    for direction, limit in zip(("left", "right"), app.x_limits):
+        for i in range(100):
+            pose = source.get(app, i / 30, None, {direction: True})
+        app.step(*pose)
+        assert not app.last_alpha[:, [0, -1]].any()
+        assert pose[1][0] == limit
+        assert app.joints["hip"] == pose[1]
+
+
 def test_sample_files_exist_and_load():
     motion = load_motion(MOTIONS / "wave_right_arm.json")
     assert motion["fps"] == 30 and len(motion["frames"]) == 30

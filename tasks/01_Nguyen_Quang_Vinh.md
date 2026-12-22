@@ -17,6 +17,9 @@ Vinh phụ trách ảnh đầu vào và màn hình PyGame. Phần xử lý ảnh
 
 ## 2. Hiển thị và trò chơi vượt chướng ngại vật
 
+- [x] Thêm [bảng điểm](../src/stage/scoreboard.py), 3 mạng, 5 cấp độ, cảnh báo làn rơi, khiên và kết quả lượt. [Kiểm tra](../tests/games/test_rounds.py) mốc thắng và hết mạng.
+- [x] Cho phép quay và xuất [MP4](../src/stage/recording.py) từ sân khấu. [Đọc lại tệp](../tests/stage/test_recording.py) để kiểm tra số khung, thao tác dừng và thoát.
+
 - [x] Cho phép [thêm ảnh làm phông](../src/stage/background_picker.py) bằng nút, phím B hoặc kéo thả. Giữ tỉ lệ khi [đưa ảnh lên sân khấu](../src/rendering/scenery.py) và [lưu phông đang chọn](../src/character/storage.py) cùng nhân vật. Xem [kết quả thử](../docs/experiments/2026-12-22/character_editor/ket_qua.md#phong-rieng).
 
 - [x] Phụ trách vòng lặp PyGame, chuyển giữa chế độ xem thử và hai trò chơi. Hiển thị khung hình, điểm và trạng thái do từng trò cung cấp. Khi chọn webcam, hiển thị [ảnh và xương](../src/stage/webcam_preview.py) ở góc trên bên phải. Cho phép quay về màn hình chọn nhân vật cả khi đang chơi và khi [tạm dừng](../docs/experiments/2026-12-20/editor_and_webcam/paused.png).
@@ -49,5 +52,16 @@ Vinh phụ trách ảnh đầu vào và màn hình PyGame. Phần xử lý ảnh
 Chạy `python -m pytest tests -q` rồi `python -m tools.experiments.mask_and_collision`. Dùng `python main.py --sample --mode obstacle` để thử né bằng mũi tên. Với ảnh riêng, dùng `python main.py --image anh.png --export outputs/nhan_vat`.
 
 ## Kiểm tra tích hợp ngày 22/12/2026
+
+- [x] Tách chủ thể khi phông có nhiều chi tiết bằng U²-NetP và GrabCut. Hỗ trợ chọn lại cách tách, hoàn tác và giữ mặt nạ đã lưu. [Đo sáu ảnh ghép và kiểm tra ảnh sân bóng](../docs/experiments/2026-12-22/subject_mask/ket_qua.md).
+
+- [x] Hiển thị [bề mặt cong, cạnh bên và bóng giữa các lớp](../docs/experiments/2026-12-22/character_relief/ket_qua.md) khi bật 2.5D. Kiểm tra giới hạn góc, vị trí tay chạm mục tiêu và tên tệp khi dừng ghi MP4.
+
+- [x] So sánh tách nền trên 15 ảnh mẫu, kiểm tra giữ nét nhạt và vá khe viền áo. Thêm chọn vùng **Theo màu** và kiểm tra hoàn tác.
+- [x] Thêm điều khiển góc nhìn, đối chiếu khớp với ảnh sau chiếu phối cảnh, kiểm tra hai trò chơi và xuất MP4. [Mặt nạ và sân khấu 2.5D](../docs/experiments/2026-12-22/mask_and_depth/ket_qua.md).
+
+- [x] Hiển thị tên đề tài, họ tên và MSSV của ba thành viên nhóm 6 ở cuối trang chủ. Đối chiếu bìa báo cáo và [kiểm tra bốn kích thước cửa sổ](../docs/experiments/2026-12-22/character_editor/ket_qua.md#thong-tin-de-tai).
+
+- [x] Kiểm tra cọ vẽ và cọ mặt nạ khi nhả chuột trong F1, khi đổi cửa sổ và khi mất sự kiện nhả. Kiểm tra lưu, mở lại nhân vật trên Windows. [Kết quả kiểm tra](../docs/experiments/2026-12-22/app_review/ket_qua.md).
 
 Đã kiểm tra giữ điểm người dùng sửa khi quay lại mặt nạ, dịch khớp bằng phím và hoàn tác. [Kiểm thử giao diện](../tests/stage/test_navigation.py) dùng sự kiện PyGame. [Kiểm thử né vật cản](../tests/stage/test_webcam_preview.py) xác nhận vật, điểm và thời gian trò chơi đứng yên nếu thiếu hông. Xem [tài liệu bàn giao](../docs/report/Report.md#ban-giao). Dữ liệu ảnh giấy vẫn là mẫu mô phỏng.

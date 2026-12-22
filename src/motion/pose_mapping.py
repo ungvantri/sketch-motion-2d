@@ -3,6 +3,7 @@
 import math
 
 from src.motion.kinematics import angle_diff, bone_angle, vector_in_pixels
+from src.motion.webcam_tracking import LANDMARKS, Smoother
 
 LIMB_BONES = {
     "upper_arm_r": ("shoulder_r", "elbow_r"),
@@ -100,3 +101,56 @@ class AngleHolder:
         for bone, a in angles.items():
             self.last[bone], self.age[bone] = a, 0
         return out
+
+
+class TrackedPose:
+    """Từ khung BGR và mốc cùng thời điểm sang góc, gốc hông và tay hợp lệ."""
+
+    def __init__(self, app):
+        self.reset_pose(app)
+
+    def reset_pose(self, app):
+        self.smoother = Smoother(alpha=0.5, adaptive=True)
+        self.rooter = RootTracker(app.root0, app.W)
+        self.pose = {}, self.rooter.last, set()
+        self.holder = AngleHolder(max_hold=10)
+        self.preview = None
+        self.preview_points = {}
+        self.hips_visible = False
+
+    def track_root(self, app, points):
+        x, y = self.rooter.update(points)
+        return app.clamp_x(x), y
+
+    @property
+    def hands_visible(self):
+        return bool(self.pose[2])
+
+    def update_pose(self, app, frame, lm):
+        # Mốc xem trước bám ảnh gốc, chỉ lọc trên nhánh điều khiển.
+        self.preview = frame
+        self.preview_points = (
+            {
+                name: (u, v)
+                for name, ((u, v), confidence) in lm.items()
+                if confidence >= 0.5 and 0 <= u <= 1 and 0 <= v <= 1
+            }
+            if frame is not None
+            else {}
+        )
+        # Cả hai nhánh loại mốc ngoài khung. Không chấm điểm bằng cổ tay đã khuất.
+        pts = {
+            name: self.smoother.update(
+                name, self.preview_points.get(name), lm[name][1] if name in lm else 0.0
+            )
+            for name in LANDMARKS.values()
+        }
+        self.hips_visible = pts["hip_l"] is not None and pts["hip_r"] is not None
+        if frame is None:
+            self.pose = self.holder.update({}), self.rooter.last, set()
+            return self.pose
+        angles, valid = landmarks_to_angles(pts, frame.shape[1], frame.shape[0])
+        root = self.track_root(app, pts)
+        self.rooter.last = root
+        self.pose = self.holder.update(angles), root, valid
+        return self.pose

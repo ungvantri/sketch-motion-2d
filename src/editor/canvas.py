@@ -55,6 +55,29 @@ class MaskEditor:
             return int(x) - left, int(y) - top
         return None
 
+    def color_region(self, source, sx, sy, tolerance, add):
+        """Chọn vùng liên thông cùng màu và cùng trạng thái mặt nạ với điểm bấm."""
+        seed = self._point(sx, sy)
+        if seed is None:
+            return None
+        left, top, w, h = self.bounds
+        area = np.s_[top : top + h, left : left + w]
+        bounds = np.zeros((h + 2, w + 2), np.uint8)
+        blocked = bounds[1:-1, 1:-1]
+        blocked[:] = self.mask[area] == (255 if add else 0)
+        if self.alpha is not None:
+            blocked[self.alpha[area] == 0] = 1
+        if blocked[seed[1], seed[0]]:
+            return None
+        # So màu với điểm gốc để vùng chọn không tràn qua dải chuyển màu.
+        flags = 4 | cv2.FLOODFILL_MASK_ONLY | cv2.FLOODFILL_FIXED_RANGE | (255 << 8)
+        delta = (tolerance,) * 3
+        color = np.ascontiguousarray(source[area][..., :3])
+        cv2.floodFill(color, bounds, seed, 0, delta, delta, flags)
+        region = np.zeros_like(self.mask, dtype=bool)
+        region[area] = blocked == 255
+        return region
+
     def paint(self, sx, sy, radius=5, add=True, previous=None):
         """Nối các điểm chuột liên tiếp. Chặn cả tâm và mép cọ ở lề ảnh nguồn."""
         end = self._point(sx, sy)

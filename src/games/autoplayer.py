@@ -34,7 +34,14 @@ class BotSource:
         box = app.last_box or (0, 0, 120, 400)
         half, size = box[2] / 2 + 10, app.game.size
         bottom = box[1] + box[3]
-        zones = [(o["x"] - half, o["x"] + size + half) for o in app.game.obstacles if o["y"] < bottom]
+        zones = [
+            (o["x"] - half, o["x"] + size + half)
+            for o in app.game.obstacles
+            if o["y"] < bottom and not o.get("shield") and not o["hit"]
+        ]
+        if app.game.warning and not app.game.warning[1]:
+            x = app.game.warning[0]
+            zones.append((x - half, x + size + half))
         lo, hi = half, app.W - half
         cands = [self.x, lo, hi] + [z[0] - 1 for z in zones] + [z[1] + 1 for z in zones]
         ok = [c for c in cands if lo <= c <= hi and all(not (a < c < b) for a, b in zones)]

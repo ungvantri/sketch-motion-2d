@@ -9,7 +9,7 @@ if exist ".venv\Scripts\python.exe" set "PYTHON=.venv\Scripts\python.exe"
 if not defined INPUT (
     "%PYTHON%" main.py
 ) else (
-    "%PYTHON%" main.py --image "%INPUT%"
+    "%PYTHON%" main.py "%INPUT%"
 )
 set "RESULT=%ERRORLEVEL%"
 popd

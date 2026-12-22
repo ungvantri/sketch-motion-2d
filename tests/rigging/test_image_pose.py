@@ -94,6 +94,17 @@ def test_misplaced_knee_is_flagged_and_arm_across_image_rejected():
     assert pose._assemble(points, np.ones(17), p.mask, box, None) is None
 
 
+def test_detect_swapped_limbs_only_when_both_arm_and_leg_pairs_are_reversed():
+    points = np.zeros((17, 2))
+    points[5:] = [
+        (150, 220), (250, 220), (250, 270), (150, 270), (250, 325), (150, 325),
+        (175, 320), (225, 320), (225, 255), (175, 255), (225, 410), (175, 410),
+    ]
+    assert pose._swapped_limbs(points)
+    points[[15, 16]] = points[[16, 15]]
+    assert not pose._swapped_limbs(points)
+
+
 def test_low_confidence_falls_back_to_editable_template(monkeypatch, tmp_path):
     model = tmp_path / "empty.onnx"
     model.touch()

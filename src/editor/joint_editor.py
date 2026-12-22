@@ -198,8 +198,9 @@ def run_joint_screen(screen, drawing, mask, joints, estimate=None):
                 editor.drag(*pos)
             elif e.type == pg.MOUSEMOTION and not e.buttons[0]:
                 focus = None
-            elif e.type == pg.MOUSEBUTTONUP:
+            elif e.type in (pg.MOUSEBUTTONUP, pg.WINDOWFOCUSLOST):
                 editor.release()
+                dragging = False
         clock.tick(45)
 
 

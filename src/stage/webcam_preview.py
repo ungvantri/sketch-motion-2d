@@ -1,4 +1,4 @@
-"""Hiển thị ảnh webcam đã lật gương và các khớp cùng khung hình trong bảng điều khiển."""
+"""Hiển thị webcam hoặc video và các khớp cùng khung hình trong bảng điều khiển."""
 
 from itertools import pairwise
 
@@ -6,7 +6,7 @@ import cv2
 import pygame as pg
 
 from src.ui.display import bgr_to_surface
-from src.ui.studio import INK, MUTED, WHITE, box, disk, icon, label
+from src.ui.studio import ACCENT, INK, MUTED, WHITE, box, disk, font, icon, label
 
 VIDEO = pg.Rect(892, 120, 264, 166)
 BONES = [
@@ -39,9 +39,20 @@ def _overlay(image, landmarks):
     return bool(segments)
 
 
-def draw_preview(surface, frame, landmarks, paused=False):
-    icon(surface, "camera", VIDEO.left + 10, 100, INK, 19)
-    label(surface, "Webcam", VIDEO.left + 27, 100, 16, INK, 750)
+def _timer(seconds):
+    minutes, seconds = divmod(int(seconds), 60)
+    return f"{minutes}:{seconds:02d}"
+
+
+def draw_preview(surface, frame, landmarks, paused=False, *, clip=None):
+    icon(surface, "movie" if clip else "camera", VIDEO.left + 10, 100, INK, 19)
+    title = clip.path.stem if clip else "Webcam"
+    if clip and font(14, 750).size(title)[0] > 125:
+        title = title[:20]
+        while font(14, 750).size(title + "…")[0] > 125:
+            title = title[:-1]
+        title += "…"
+    label(surface, title, VIDEO.left + 27, 100, 14 if clip else 16, INK, 750)
     box(surface, VIDEO.inflate(4, 4), INK, 4)
     if frame is None:
         label(surface, "Chưa có hình ảnh", *VIDEO.center, 14, WHITE, 550, "center")
@@ -58,5 +69,13 @@ def draw_preview(surface, frame, landmarks, paused=False):
             state, color = "Đang theo dõi", "#24815E"
         else:
             state, color = "Chưa rõ tư thế", "#C56A0C"
+    if clip and frame is not None:
+        if tracked or paused:
+            if clip.duration < 60:
+                state = f"{clip.position:.1f} / {clip.duration:.1f} s".replace(".", ",")
+            else:
+                state = f"{_timer(clip.position)} / {_timer(clip.duration)}"
+        width = round(VIDEO.w * clip.position / clip.duration)
+        pg.draw.rect(surface, ACCENT, (VIDEO.x, VIDEO.bottom - 3, width, 3))
     text = label(surface, state, VIDEO.right, 100, 13, MUTED, 550, "midright")
     disk(surface, text.left - 10, 100, 4, color)

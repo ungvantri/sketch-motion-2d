@@ -6,7 +6,7 @@ import urllib.request
 import zipfile
 
 from src.model_files import SHA256
-from src.paths import MODEL_DIR, RTMPOSE_MODEL, WEBCAM_MODEL
+from src.paths import MODEL_DIR, RTMPOSE_MODEL, SUBJECT_MODEL, WEBCAM_MODEL
 
 WEBCAM_URL = (
     "https://storage.googleapis.com/mediapipe-models/pose_landmarker/"
@@ -17,6 +17,10 @@ POSE_URL = (
     "rtmpose-m_simcc-body7_pt-body7_420e-256x192-e48f03d0_20230504.zip"
 )
 MODELS = {
+    SUBJECT_MODEL.name: (
+        "https://github.com/danielgatis/rembg/releases/download/v0.0.0/u2netp.onnx",
+        SHA256[SUBJECT_MODEL.name],
+    ),
     RTMPOSE_MODEL.name: (POSE_URL, SHA256[RTMPOSE_MODEL.name]),
     WEBCAM_MODEL.name: (WEBCAM_URL, SHA256[WEBCAM_MODEL.name]),
 }

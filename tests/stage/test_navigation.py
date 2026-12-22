@@ -22,8 +22,9 @@ from src.rigging.image_pose import JointEstimate
 from src.rigging.mask_pose import REST_JOINTS
 from src.stage.playback import run_app
 from src.stage.session import StageSession
+from src.ui import project_info
 from src.ui.display import close_display
-from src.ui.studio import SIZE
+from src.ui.studio import SIZE, Studio
 from tools.sample_drawings import draw_character
 
 
@@ -47,12 +48,51 @@ def events(monkeypatch, *frames):
     monkeypatch.setattr(pg.event, "get", lambda: next(sequence))
 
 
+def test_depth_button_and_manual_camera_when_paused(screen, monkeypatch):
+    app = StageSession(mochi(), MOCHI_JOINTS, sample=True)
+    app.set_mode("obstacle")
+    events(
+        monkeypatch,
+        [click(881, 745)],
+        [key(pg.K_SPACE)],
+        [click(279, 746)],
+        [key(pg.K_d)],
+        [key(pg.K_BACKSPACE)],
+    )
+    assert run_app(app, {"mouse": MouseSource(app)}) == "edit"
+    assert app.view.enabled and app.view.yaw == 10
+    assert app.frame_no == 1 and len(app.game.obstacles) == 1
+
+
 def test_scaled_home_click_and_help(screen, monkeypatch):
     screen = pg.display.set_mode((600, 480))  # thêm 48 px lề trên
-    events(monkeypatch, [key(pg.K_F1)], [click(425, 382)], [click(425, 382)])
+    # Tâm nút Dùng mẫu Mochi ở (845, 559) trong bố cục 1200 × 768.
+    events(monkeypatch, [key(pg.K_F1)], [click(423, 328)], [click(423, 328)])
     result, photo, origin = character_input.choose_character(screen)
     assert origin == "sample"
     assert not photo and np.array_equal(result, mochi())
+
+
+def test_home_project_info_is_readable_and_outside_actions(screen, monkeypatch):
+    ui = Studio(screen)
+    labels = {}
+    draw = project_info.label
+
+    def capture(surface, text, *args, **kwargs):
+        rect = draw(surface, text, *args, **kwargs)
+        assert project_info.PANEL.contains(rect)
+        assert not any(rect.colliderect(other) for other in labels.values())
+        labels[text] = rect
+        return rect
+
+    monkeypatch.setattr(project_info, "label", capture)
+    character_input.welcome(ui)
+    assert all(line in labels for line in project_info.TITLE_LINES)
+    assert len(project_info.MEMBERS) == 3
+    for name, student_id in project_info.MEMBERS:
+        assert labels[name].centery == labels[student_id].centery
+        assert labels[name].right < labels[student_id].left
+    assert not any(project_info.PANEL.colliderect(rect) for rect in ui.controls.values())
 
 
 def test_paint_color_history_and_back_from_mask(screen, monkeypatch):

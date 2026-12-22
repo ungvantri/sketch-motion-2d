@@ -15,6 +15,8 @@ Trí phụ trách tách nhân vật thành các bộ phận và ghép lại sau 
 
 ## 2. Trò chơi đập chuột
 
+- [x] Bổ sung [thời hạn mục tiêu, chuỗi điểm và chuột vàng](../src/games/whack_a_mole.py). [Kiểm tra](../tests/games/test_rounds.py) cộng thưởng, mất chuỗi và dừng khi hết 45 giây mô phỏng.
+
 - [x] Xác định vùng bàn tay từ ảnh cẳng tay và mặt nạ sau biến đổi. Đối chiếu với mục tiêu trong cùng khung hình, kể cả khi đầu ngón tay nhô ra khỏi cổ tay.
 - [x] Phân biệt lần chạm mới với giữ tay tại chỗ. Bỏ qua tay thiếu dữ liệu, cập nhật mục tiêu, điểm và trạng thái lượt chơi theo luật nhóm thống nhất.
 
@@ -40,5 +42,11 @@ Các dấu tích phản ánh phần đã cài đặt và kiểm tra trên dữ l
 Các lớp ở bước OpenCV dùng BGRA, ảnh bàn giao từ khâu chuẩn bị dùng RGBA. Hai bên `_l` và `_r` trong mã theo bên ảnh. Giao diện chuyển sang tên bên cơ thể khi hiển thị. Với ảnh phẳng, vùng áo vốn bị che chưa thể phục hồi đầy đủ như mẫu Mochi có sẵn nhiều lớp.
 
 ## Đối chiếu ngày 22/12/2026
+
+- [x] Giữ đầu ngón khi tay buông dưới hông, căn giữa khuỷu và gối theo viền chi, thu vùng chồng theo bề dày thật. [Kiểm thử gập tay, nâng gối](../tests/rigging/test_limb_joints.py) và [kết quả đối chiếu](../docs/experiments/2026-12-22/limb_joints/ket_qua.md).
+
+- [x] Kiểm tra hộp bao alpha, điểm và kỷ lục sau khi chơi lại, đóng danh sách động tác và xử lý lỗi ghi MP4 khi rời sân khấu. [Kết quả kiểm tra](../docs/experiments/2026-12-22/app_review/ket_qua.md).
+
+- [x] Bám đường viền ở vai và gấu áo, giới hạn vùng chồng ở khuỷu và gối, đệm mặt khuất của thân. [Kiểm tra màu áo, nét vẽ và alpha](../tests/rigging/test_clothing.py) và [so sánh trước, sau khi xoay](../docs/experiments/2026-12-22/realtime_rigging/ket_qua.md).
 
 Đã [đo tám tình huống](../docs/report/Report.md#bang-49), giữ nhánh mặt nạ ở mẫu áo trắng và sửa cách tìm vùng cổ trên hình đầu to. [Kiểm thử](../tests/rigging/test_image_pose.py) kiểm tra riêng khớp gối bị nhầm sang tay áo, chiều dài hai đoạn tay mất cân đối và tư thế hạ tay. Xem [ảnh gợi ý và điểm tham chiếu](../docs/experiments/2026-12-22/pose_models/khop.png).

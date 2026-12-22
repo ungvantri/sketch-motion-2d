@@ -100,6 +100,60 @@ def _pose_inputs(drawing, mask, box):
     yield bgr, box, None
 
 
+def _swapped_limbs(points):
+    """Hai gối nằm trên hông và cả hai chi dọc đều bị gắn vào bên đối diện."""
+    shoulders, elbows, wrists = points[5:7], points[7:9], points[9:11]
+    hips, knees, ankles = points[11:13], points[13:15], points[15:17]
+    if not np.all(knees[:, 1] < hips[:, 1]):
+        return False
+    if not (np.all(shoulders[:, 1] < elbows[:, 1]) and np.all(elbows[:, 1] < wrists[:, 1])):
+        return False
+    # Chỉ sửa khi cả hai điểm sau đổi đều nằm dưới khớp gốc cùng bên.
+    for origins, ends in ((shoulders, elbows), (shoulders, wrists), (hips, ankles)):
+        width = abs(origins[0, 0] - origins[1, 0])
+        if width < 1 or np.any(np.abs(ends[::-1, 0] - origins[:, 0]) > 0.25 * width):
+            return False
+    return True
+
+
+def _center_joint(mask, start, joint, end):
+    """Chỉnh ngang khuỷu hoặc gối RTMPose khi chi gần thẳng và rõ hai mép."""
+    point = np.asarray(joint, float)
+    upper, lower = point - start, end - point
+    lengths = np.linalg.norm([upper, lower], axis=1)
+    length = min(lengths)
+    if length < 12 or upper @ lower < 0.75 * np.prod(lengths):
+        return joint
+    axis = upper / lengths[0] + lower / lengths[1]
+    axis /= np.linalg.norm(axis)
+    normal = np.array([-axis[1], axis[0]])
+    # Năm lát vuông góc với chi. Đo từ trục ra hai phía tới khe đầu tiên.
+    centers = point + np.linspace(-0.1, 0.1, 5)[:, None] * length * axis
+    steps = np.arange(round(length * 0.4) + 1)
+    rays = np.stack((-steps, steps))
+    coords = centers[:, None, None, :] + rays[..., None] * normal
+    x, y = np.moveaxis(np.rint(coords).astype(int), -1, 0)
+    h, w = mask.shape
+    inside = (x >= 0) & (x < w) & (y >= 0) & (y < h)
+    if not inside.all():
+        return joint
+    solid = mask[y, x] > 127
+    extent = np.logical_and.accumulate(solid, axis=2).sum(axis=2) - 1
+    width = 1 + extent.sum(axis=1)
+    shift = (extent[:, 1] - extent[:, 0]) * 0.5
+    offset = np.median(shift)
+    # Không kéo tâm về phía thân, ống quần rộng hoặc một cạnh bị che.
+    if (
+        extent.min() < 1
+        or extent.max() == steps[-1]
+        or width.max() > 0.60 * length
+        or np.ptp(shift) > max(2, 0.08 * length)
+        or not 1 <= abs(offset) <= 0.12 * length
+    ):
+        return joint
+    return tuple(map(float, point + offset * normal))
+
+
 def _assemble(points, scores, mask, box, neck):
     _, y, w, h = box
     if (
@@ -119,6 +173,9 @@ def _assemble(points, scores, mask, box, neck):
         or (neck is not None and center[1] < neck - h * 0.04)
     ):
         return None
+    if _swapped_limbs(points):
+        order = [*range(7), 8, 7, 10, 9, 11, 12, 14, 13, 16, 15]
+        points, scores = points[order], scores[order]
     # Không lấy tai làm cổ tay. Điểm lệch xa khỏi vùng nhân vật bị loại.
     ys, xs = np.nonzero(mask)
     result = {}
@@ -165,6 +222,12 @@ def _assemble(points, scores, mask, box, neck):
             if np.linalg.norm(np.subtract(result[a + "_" + side], result[b + "_" + side])) < h * 0.025:
                 return None
     for side in ("l", "r"):
+        for a, pivot, b in (("shoulder", "elbow", "wrist"), ("hip", "knee", "ankle")):
+            key = f"{pivot}_{side}"
+            if not any(f"{k}_{side}" in uncertain for k in (a, pivot, b)):
+                result[key] = _center_joint(
+                    mask, result[f"{a}_{side}"], result[key], result[f"{b}_{side}"]
+                )
         upper = np.linalg.norm(np.subtract(result[f"shoulder_{side}"], result[f"elbow_{side}"]))
         forearm = np.linalg.norm(np.subtract(result[f"elbow_{side}"], result[f"wrist_{side}"]))
         if max(upper, forearm) > 3 * min(upper, forearm):
