@@ -117,7 +117,7 @@ def main():
 ## KT01. Áo trắng và khe chân
 
 Áp dụng Chương 1 tr. 13–15, 54, Chương 2 tr. 65–68, 72–76, Chương 4 tr. 24, 33–35 và Chương 5 tr. 40–42, 54, 56–57.
-Ảnh `deu` dùng chì 110/255 trên giấy trắng. Ảnh `bong` lấy cùng hình vẽ, độ sáng tăng tuyến tính từ 40% đến 100%, nhiễu Gaussian σ = 8, seed 0. Bản có bóng được chia cho nền Gaussian σ = 25 px rồi lọc trung vị 3 × 3 có bảo vệ nét mảnh. Cả hai dùng Otsu, đóng 3 × 3 với hai lượt giãn và hai lượt co rồi đổ nước từ viền phụ.
+Ảnh `deu` dùng chì 110/255 trên giấy trắng. Ảnh `bong` lấy cùng hình vẽ, độ sáng tăng tuyến tính từ 40% đến 100%, nhiễu Gaussian σ = 8, seed 0. Bản có bóng được chia cho nền Gaussian σ = 25 px rồi lọc trung vị 3 × 3 có bảo vệ nét mảnh. Cả hai ước lượng màu từ bốn mép, khép nét đứt ngắn và đổ nước từ viền phụ. Nếu màu mép biến thiên mạnh, hàm tách nền dùng Otsu.
 
 Yêu cầu toàn bộ áo giữ màu nguồn và khe chân hiện nền tối BGR (60, 40, 40). IoU đo phần giao chia phần hợp với mặt nạ chuẩn. Cột đầu dùng ảnh trước lọc.
 

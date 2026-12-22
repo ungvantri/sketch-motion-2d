@@ -1,5 +1,6 @@
 """Tài nguyên OpenCV của sân khấu, dùng chung với chế độ không cửa sổ."""
 
+import math
 from dataclasses import dataclass
 from functools import lru_cache
 
@@ -79,11 +80,46 @@ def sprite(frame, name, x, y, size):
     view[:] = alpha_over(view, layer)
 
 
-def draw_mole(frame, target):
-    x, y = target
-    sprite(frame, "mole", x - 40, y - 40, 80)
+def draw_mole(frame, game):
+    x, y = game.target
+    remaining = 1 - game.age / game.lifetime
+    ink, white = (34, 41, 33), (235, 250, 255)
+    color = (40, 211, 255) if game.golden else (156, 211, 56) if remaining > 0.3 else (55, 80, 255)
+    cv2.circle(frame, (x, y), 41, ink, -1, cv2.LINE_AA)
+    cv2.ellipse(frame, (x, y), (38, 38), -90, 0, 360 * remaining, color, 5, cv2.LINE_AA)
+    cv2.circle(frame, (x, y), 34, (121, 236, 255) if game.golden else white, -1, cv2.LINE_AA)
+    sprite(frame, "mole", x - 34, y - 34, 68)
+    if game.golden:
+        cv2.circle(frame, (x + 32, y - 28), 16, ink, -1, cv2.LINE_AA)
+        cv2.putText(frame, "x3", (x + 22, y - 23), cv2.FONT_HERSHEY_SIMPLEX, 0.5, color, 2, cv2.LINE_AA)
+    if game.feedback:
+        (px, py), points, ttl = game.feedback
+        for i in range(8):
+            angle = i * math.pi / 4
+            radius = 60 - ttl * 2
+            center = (px + round(radius * math.cos(angle)), py + round(radius * math.sin(angle)))
+            cv2.circle(frame, center, ttl // 4 + 1, (36, 208, 255) if points else white, -1, cv2.LINE_AA)
 
 
-def draw_obstacles(frame, obstacles, size):
-    for item in obstacles:
-        sprite(frame, "hit" if item["hit"] else "box", int(item["x"]), int(item["y"]), size)
+def draw_obstacles(frame, game):
+    size = game.size
+    if game.warning:
+        x, shield = game.warning
+        color = (146, 148, 9) if shield else (33, 72, 211)
+        lane = frame[:, x : x + size]
+        cv2.addWeighted(lane, 0.84, np.full_like(lane, color), 0.16, 0, dst=lane)
+        for y in (76, 91):
+            pts = np.int32([(x + 13, y), (x + size // 2, y + 10), (x + size - 13, y)])
+            cv2.polylines(frame, [pts], False, (240, 250, 255), 9, cv2.LINE_AA)
+            cv2.polylines(frame, [pts], False, color, 5, cv2.LINE_AA)
+    for item in game.obstacles:
+        x, y = int(item["x"]), int(item["y"])
+        if item.get("shield"):
+            center = (x + 30, y + 30)
+            cv2.circle(frame, center, 29, (238, 250, 255), -1, cv2.LINE_AA)
+            cv2.circle(frame, center, 26, (142, 131, 5), -1, cv2.LINE_AA)
+            polygon = np.int32([(0, -17), (15, -11), (12, 7), (0, 17), (-12, 7), (-15, -11)])
+            cv2.fillConvexPoly(frame, polygon + np.int32(center), (225, 253, 228), cv2.LINE_AA)
+            cv2.line(frame, (x + 30, y + 20), (x + 30, y + 39), (174, 186, 45), 4, cv2.LINE_AA)
+        else:
+            sprite(frame, "hit" if item["hit"] else "box", x, y, size)

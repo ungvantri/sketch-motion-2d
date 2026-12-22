@@ -39,6 +39,37 @@ def test_drawing_screen_returns_canvas_with_strokes():
     assert img.shape == (500, 400, 3) and img[50, 100].max() < 60
 
 
+@pytest.mark.parametrize("editor", ["draw", "mask"])
+@pytest.mark.parametrize("interrupt", ["help", "focus", "missed_release"])
+def test_interrupted_brush_never_continues_after_release(editor, interrupt, monkeypatch):
+    pygame.init()
+    screen = pygame.display.set_mode(SIZE)
+    start, end = (324, 300), (489, 300)
+    events = [[E(pygame.MOUSEBUTTONDOWN, pos=start, button=1)]]
+    if interrupt == "help":
+        events.extend(
+            [
+                [E(pygame.KEYDOWN, key=pygame.K_F1)],
+                [E(pygame.MOUSEBUTTONUP, pos=start, button=1)],
+                [E(pygame.KEYDOWN, key=pygame.K_F1)],
+            ]
+        )
+    elif interrupt == "focus":
+        events.append([E(pygame.WINDOWFOCUSLOST)])
+    # Nếu cửa sổ lấy lại tiêu điểm khi chuột vẫn đang giữ, nét cũ đã phải kết thúc.
+    buttons = (int(interrupt != "missed_release"), 0, 0)
+    events.append([E(pygame.MOUSEMOTION, pos=end, buttons=buttons)])
+    events.append([E(pygame.KEYDOWN, key=pygame.K_RETURN)])
+    monkeypatch.setattr(pygame.event, "get", iter(events).__next__)
+    if editor == "draw":
+        img, _, _ = character_input.choose_character(screen, start=False)
+        painted = np.any(img < 200, axis=2)
+    else:
+        img = np.full((500, 400, 3), 200, np.uint8)
+        painted = mask_editor.run_mask_screen(screen, img, np.zeros((500, 400), np.uint8))
+    assert 0 < np.count_nonzero(np.any(painted, axis=0)) < 20
+
+
 def test_mask_screen_paints_and_erases():
     pygame.init()
     screen = pygame.display.set_mode(SIZE)
@@ -55,6 +86,60 @@ def test_mask_screen_paints_and_erases():
     )
     out = mask_editor.run_mask_screen(screen, drawing, mask)
     assert out[200, 200] == 255 and out[105, 105] == 0
+
+
+@pytest.mark.parametrize("undo", [False, True])
+def test_mask_by_color_uses_only_connected_area(undo):
+    pygame.init()
+    screen = pygame.display.set_mode(SIZE)
+    drawing = draw_character()
+    mask = np.full((500, 400), 255, np.uint8)
+    pygame.event.clear()
+    post(
+        E(pygame.MOUSEBUTTONDOWN, pos=(1090, 301), button=1),
+        E(pygame.MOUSEBUTTONDOWN, pos=(1090, 362), button=1),
+        E(pygame.MOUSEBUTTONDOWN, pos=(230, 170), button=1),
+        E(pygame.KEYDOWN, key=pygame.K_z),
+        *([] if undo else [E(pygame.KEYDOWN, key=pygame.K_y)]),
+    )
+    out = mask_editor.run_mask_screen(screen, drawing, mask)
+    assert out[250, 200] == 255
+    assert out[5, 5] == out[400, 200] == (255 if undo else 0)
+
+
+@pytest.mark.parametrize("action", ["click", "undo", "drawing", "error"])
+def test_resegment_content_keeps_history_and_source(monkeypatch, action):
+    pygame.init()
+    screen = pygame.display.set_mode(SIZE)
+    drawing = draw_character()
+    original = drawing.copy()
+    mask = np.zeros((500, 400), np.uint8)
+    mask[220:260, 150:190] = 255
+    before = mask.copy()
+
+    def infer(image):
+        assert image.shape == (500, 340, 3)
+        if action == "error":
+            raise mask_editor.SubjectError("Chưa có mô hình")
+        result = np.zeros(image.shape[:2], np.uint8)
+        result[100:300, 90:220] = 255
+        return result
+
+    monkeypatch.setattr(mask_editor, "subject_mask", infer)
+    pygame.event.clear()
+    post(
+        E(pygame.MOUSEBUTTONDOWN, pos=(90, 189), button=1),
+        *([E(pygame.KEYDOWN, key=pygame.K_z)] if action == "undo" else []),
+        *([E(pygame.KEYDOWN, key=pygame.K_n)] if action == "drawing" else []),
+    )
+    out = mask_editor.run_mask_screen(screen, drawing, mask, (30, 0, 340, 500))
+    if action == "click":
+        assert out[110, 120] and not out[110, 119]
+    elif action == "drawing":
+        assert np.array_equal(out[:, 30:370], character_mask(drawing[:, 30:370]))
+    else:
+        assert np.array_equal(out, before)
+    assert np.array_equal(drawing, original)
 
 
 def test_joint_screen_moves_joint():

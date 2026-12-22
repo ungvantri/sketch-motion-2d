@@ -4,6 +4,7 @@ import cv2
 import numpy as np
 
 from src.rendering.affine import part_matrix, warp_part_roi
+from src.rendering.relief import cast_shadow
 
 ALPHA_THRESHOLD = 10
 
@@ -30,7 +31,7 @@ def alpha_over(background, layer_bgra):
     return out.astype(np.uint8)
 
 
-def render_character(parts, skeleton, joints, deltas, background, *, forearms=None):
+def render_character(parts, skeleton, joints, deltas, background, *, forearms=None, camera=None):
     """Biến dạng từng ảnh con theo tư thế mới rồi ghép lên nền.
 
     Trả về khung BGR và alpha toàn thân. Khi chơi đập chuột, giữ cả vùng alpha
@@ -41,23 +42,44 @@ def render_character(parts, skeleton, joints, deltas, background, *, forearms=No
     union = np.zeros((h, w), np.uint8)
     bone = {b["name"]: b for b in skeleton.bones}
 
-    for name in DRAW_ORDER:
+    order = DRAW_ORDER
+    if camera is not None:
+        planes = {name: camera.plane(b, joints) for name, b in bone.items()}
+        # Chân ở sau quần và tay ở trước áo. Trong mỗi nhóm, vẽ lớp xa trước.
+        def depth(name):
+            return planes[name][1]
+
+        order = sorted(order[:4], key=depth) + order[4:6] + sorted(order[6:], key=depth)
+    for name in order:
         if name not in parts:
             continue
         part, b = parts[name], bone[name]
         M = part_matrix(part.anchor, joints[b["start"]], deltas[name])
-        warped = warp_part_roi(part.image, M, w, h)  # chỉ xử lý vùng ảnh con chiếm
+        texture = part.premultiplied
+        if camera is not None:
+            plane, z = planes[name]
+            M = plane @ np.vstack((M, (0, 0, 1)))
+            texture = part.relief.surface(part.image, deltas[name], camera, z)
+        warped = warp_part_roi(texture, M, w, h, premultiplied=True)
         if warped is None:
             continue
         layer, x0, y0 = warped
+        if camera is not None:
+            layer, x0, y0 = part.relief.extrude(layer, x0, y0, camera, w)
         ys, xs = slice(y0, y0 + layer.shape[0]), slice(x0, x0 + layer.shape[1])
-        frame[ys, xs] = alpha_over(frame[ys, xs], layer)
-        # Alpha tổng hợp theo đúng thứ tự ghép màu. Hai lớp mờ cộng dồn độ phủ.
+        opacity = cv2.extractChannel(layer, 3)
+        if camera is not None and (name in ("head", "torso") or "arm" in name):
+            cast_shadow(frame, union, opacity, x0, y0)
+        inverse = cv2.bitwise_not(opacity)
+        # Màu lớp đã nhân alpha trước nội suy. Chỉ cần làm mờ nền và cộng lớp.
+        view = frame[ys, xs]
+        cv2.multiply(view, cv2.cvtColor(inverse, cv2.COLOR_GRAY2BGR), dst=view, scale=1 / 255)
+        cv2.add(view, cv2.cvtColor(layer, cv2.COLOR_BGRA2BGR), dst=view)
         region = union[ys, xs]
-        opacity = layer[..., 3]
+        cv2.multiply(region, inverse, dst=region, scale=1 / 255)
+        cv2.add(region, opacity, dst=region)
         if forearms is not None and name.startswith("forearm_"):
             forearms[name[-1]] = (opacity, x0, y0)
-        region[:] = opacity + cv2.multiply(region, 255 - opacity, scale=1 / 255)
     return frame, union
 
 

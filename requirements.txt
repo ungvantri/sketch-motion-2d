@@ -1,6 +1,7 @@
 numpy>=1.26
 opencv-contrib-python>=4.8
 pygame>=2.5
+imageio-ffmpeg>=0.5.1,<1
 pytest>=8.0
 onnxruntime>=1.18
 # Chỉ cần khi dùng webcam

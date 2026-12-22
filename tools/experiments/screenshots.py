@@ -4,6 +4,7 @@ import argparse
 import os
 from functools import partial
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
@@ -19,10 +20,10 @@ from src.character.storage import save_character
 from src.editor import character_input, joint_editor, mask_editor
 from src.editor.canvas import DrawingCanvas
 from src.motion.mouse import MouseSource
-from src.motion.presets import PresetSource
+from src.motion.presets import PresetSource, load_motion
 from src.motion.webcam import WebcamSource
 from src.motion.webcam_tracking import PREVIEW_LANDMARKS
-from src.paths import OUTPUTS, WEBCAM_MODEL
+from src.paths import MOTIONS, OUTPUTS, WEBCAM_MODEL
 from src.rigging.mask_pose import REST_JOINTS
 from src.stage.playback import run_app
 from src.stage.session import StageSession
@@ -78,8 +79,9 @@ def capture(directory, path=None):
         app.set_mode("obstacle")
         app.frame_no = 1
         for x, y in ((146, 277), (596, 148), (656, 451)):
-            app.game.spawn(x)
+            app.game.spawn(x, shield=x == 596)
             app.game.obstacles[-1]["y"] = y
+        app.game.warning = (236, False)
 
         def stage_events():
             yield []
@@ -94,6 +96,44 @@ def capture(directory, path=None):
                 {"mouse": MouseSource(app), "preset": PresetSource(app)},
                 save=partial(save_character, project),
                 webcam_factory=partial(WebcamSource, app, WEBCAM_MODEL) if WEBCAM_MODEL.is_file() else None,
+            )
+
+        def key(code):
+            return pg.event.Event(pg.KEYDOWN, key=code)
+
+        def touches():
+            if app.game and app.mode == "whack" and app.game.hits < 4:
+                x, y = app.game.target
+                return x + 24, y + 100
+            return 0, 0
+
+        def stage_demo():
+            for _ in range(24):
+                yield []
+            save("whack")
+            yield [key(pg.K_1)]
+            yield [key(pg.K_m)]
+            save("motions")
+            yield [pg.event.Event(pg.MOUSEBUTTONDOWN, button=1, pos=(200, 458))]
+            yield [key(pg.K_r)]
+            for _ in range(20):
+                yield []
+            save("recording")
+            yield [pg.event.Event(pg.QUIT)]
+
+        app.set_mode("whack")
+        motion = load_motion(MOTIONS / "wave_right_arm.json")
+        with (
+            TemporaryDirectory() as videos,
+            patch("src.stage.recording.VIDEOS", Path(videos)),
+            patch("pygame.mouse.get_pos", touches),
+            patch("pygame.event.get", side_effect=stage_demo()),
+        ):
+            run_app(
+                app,
+                {"mouse": MouseSource(app), "preset": PresetSource(app, motion)},
+                save=partial(save_character, project),
+                webcam_factory=partial(WebcamSource, app, WEBCAM_MODEL),
             )
         app.set_mode("preview")
         with (

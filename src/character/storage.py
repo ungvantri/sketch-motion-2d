@@ -16,6 +16,7 @@ from src.character.mochi import mochi
 from src.character.preparation import WORK_SIZE
 from src.character.project import Project, prepare_drawing
 from src.paths import SAVED_CHARACTERS
+from src.rendering.perspective import MAX_YAW, StageView
 from src.rendering.scenery import SCENES, STAGE_SIZE, CustomBackground
 from src.rigging.image_pose import JointEstimate
 from src.rigging.skeleton import BONE_TABLE
@@ -81,6 +82,8 @@ def save_character(project, scene, folder=None):
         "format": "SketchMotion/1",
         "origin": project.origin,
         "photo": item.photo,
+        "depth": project.view.enabled,
+        "yaw": project.view.yaw,
         "original": _encode(item.original),
         "mask": _encode(item.mask),
         "joints": _joints(project.joints, edited=True),
@@ -132,7 +135,7 @@ def load_character(path):
             origin = "file"
         if origin == "draw" and original.shape != (WORK_SIZE[1], WORK_SIZE[0], 3):
             raise ValueError
-        item = prepare_drawing(original, data["photo"])
+        item = prepare_drawing(original, data["photo"], auto_subject=False)
         mask = _decode(data["mask"], mask=True, size=WORK_SIZE)
         x, y, w, h = item.bounds
         if np.count_nonzero(mask) != np.count_nonzero(mask[y : y + h, x : x + w]):
@@ -146,6 +149,13 @@ def load_character(path):
         if not set(uncertain) <= JOINT_NAMES:
             raise ValueError
         estimate = JointEstimate(suggested, "Đã lưu", "Đã khôi phục các khớp", uncertain)
-        return Project(item, origin, estimate, joints, scene=scene)
+        depth, yaw = data.get("depth", False), data.get("yaw")
+        if not isinstance(depth, bool) or (
+            yaw is not None and (
+                not isinstance(yaw, Real) or isinstance(yaw, bool) or not -MAX_YAW <= yaw <= MAX_YAW
+            )
+        ):
+            raise ValueError
+        return Project(item, origin, estimate, joints, scene=scene, view=StageView(depth, yaw))
     except (KeyError, TypeError, ValueError, OverflowError, RecursionError, cv2.error) as err:
         raise ValueError("Tệp nhân vật bị lỗi hoặc không đúng phiên bản.") from err

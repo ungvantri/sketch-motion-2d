@@ -24,6 +24,21 @@ def test_margin_is_ignored():
     assert mask.sum() == 0
 
 
+def test_color_region_respects_margin_alpha_and_seed_color():
+    image = np.full((20, 30, 4), 210, np.uint8)
+    image[:, 12, 3] = 0
+    image[:, 7:12, :3] -= np.arange(1, 6, dtype=np.uint8)[None, :, None] * 6
+    original = image.copy()
+    mask = np.zeros(image.shape[:2], np.uint8)
+    editor = MaskEditor(mask, 2, 10, 20, (2, 2, 26, 16), image[..., 3])
+    assert editor.color_region(image, 10, 20, 15, True) is None
+    region = editor.color_region(image, 18, 28, 15, True)
+    assert region[2:18, 2:9].all() and region.sum() == 16 * 7
+    region = editor.color_region(image, 18, 28, 50, True)
+    assert region[2:18, 2:12].all() and not region[:, 12:].any()
+    assert np.array_equal(image, original) and not mask.any()
+
+
 def test_kt02_restore_fingertip_and_move_with_arm():
     drawing = draw_character()
     cv2.line(drawing, (355, 186), (378, 186), (5, 42, 200), 4)

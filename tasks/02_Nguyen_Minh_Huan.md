@@ -13,7 +13,11 @@ Huân phụ trách chuyển tư thế người dùng thành các ảnh bộ ph�
 - [x] Lập ma trận affine cho từng ảnh con. Đưa điểm neo về gốc, xoay theo độ lệch góc, co giãn nhẹ khi cần rồi dịch đến khớp đích.
 - [x] Ánh xạ ngược từ điểm ảnh đích về ảnh con gốc để nội suy màu và alpha. Giữ vùng ngoài ảnh trong suốt và dùng cùng phép biến đổi cho các mặt nạ tương tác.
 
-## 2. Webcam và động tác có sẵn
+## 2. Webcam, video và động tác có sẵn
+
+- [x] [Nhận tư thế từ tệp video](../src/motion/video.py), đồng bộ ảnh với xương, giữ chiều video, ánh xạ bật nhảy và dùng chung bộ lọc với webcam. [Kết quả trên clip mẫu, tệp hỏng và các tốc độ khung hình](../docs/experiments/2026-12-22/video_motion/ket_qua.md).
+
+- [x] Cho chọn [12 động tác](../src/stage/motion_picker.py), chỉnh tốc độ và phát lần lượt. [Kiểm tra](../tests/motion/test_presets.py) độ dài xương và chỗ nối giữa các bài.
 
 - [x] Đọc webcam bằng OpenCV, lấy điểm mốc của một người bằng mô hình có sẵn. Kiểm tra độ tin cậy, làm mượt theo thời gian và phân biệt mất một khớp với mất dấu cả người.
 - [x] Cho phép phát lại động tác mẫu qua cùng bước ánh xạ. Chuẩn bị chuỗi dang tay, gập khuỷu và dịch sang bên để cả nhóm thử trước khi ghép webcam.
@@ -40,5 +44,11 @@ Các dấu tích phản ánh chức năng đã cài đặt và kiểm tra bằng
 [Xem ảnh con, điểm neo và tọa độ trước, sau lọc](../docs/experiments/2026-12-22/motion_details/ket_qua.md). Các lớp biến đổi trong OpenCV dùng BGRA. Góc, tay hợp lệ và lớp ảnh được xử lý trong cùng lần gọi `StageSession.step()`, với `frame_no` làm số thứ tự. MediaPipe nhận mốc thời gian tăng dần theo mili giây. Chưa xác nhận độ trễ, tình trạng che tay hoặc chất lượng nhận diện bằng camera vật lý.
 
 ## Đối chiếu ngày 22/12/2026
+
+- [x] Kiểm tra độ phủ quanh điểm neo sau phép xoay và chiếu 2.5D ở góc nhìn −34° và +34°. [Kết quả với bốn góc gập và 12 lựa chọn chuyển động](../docs/experiments/2026-12-22/limb_joints/ket_qua.md).
+
+- [x] Kiểm tra góc và tốc độ của động tác JSON, chạy 13 lựa chọn phát trên tám ảnh, kiểm tra giày khi co gối và giới hạn di chuyển ngang. [Kết quả kiểm tra](../docs/experiments/2026-12-22/app_review/ket_qua.md).
+
+- [x] Tách đọc ảnh và nhận dạng khỏi giao diện, lấy mẫu mới nhất, bỏ qua kết quả quá 200 ms và tăng độ bám khi chuyển động nhanh. [Thử camera giả lập](../tests/motion/test_realtime.py) và [đo lại thời gian dựng hình](../docs/experiments/2026-12-22/realtime_rigging/ket_qua.md). Phần webcam vật lý vẫn chờ kiểm tra.
 
 [PoseDetector](../src/motion/webcam_tracking.py) chạy độc lập với thiết bị. [Phép kiểm tra](../docs/report/Report.md#bang-410) dùng một ảnh người công khai của Google và bộ tọa độ đi kèm. Nhận đủ 12 mốc điều khiển, độ lệch trung bình 5,34 px trên ảnh 1.000 × 667. [Kiểm thử](../tests/stage/test_webcam_preview.py) kiểm tra điểm có độ hiện diện thấp, mất hông và tệp trọng số lỗi. Giữ mục webcam vật lý chưa đánh dấu theo lịch thử riêng của nhóm.

@@ -22,6 +22,7 @@ from src.editor.controls import (
 )
 from src.ui.display import bgr_to_surface
 from src.ui.file_dialog import select_path as _select_path
+from src.ui.project_info import draw_project_info
 from src.ui.studio import (
     ACCENT,
     INK,
@@ -57,7 +58,7 @@ COLORS = (
 )
 
 OPEN_HINTS = [
-    ("O", "Mở hình vẽ trên máy"),
+    ("O", "Mở ảnh hoặc hình vẽ trên máy"),
     ("L", "Mở nhân vật đã lưu"),
     ("P", "Mở ảnh giấy và lọc bóng"),
     ("Kéo thả", "Thả tệp ảnh vào cửa sổ"),
@@ -86,15 +87,17 @@ def welcome(ui):
     ui.start(None)
     s = ui.surface
     x, width = 84, 391
-    label(s, "Tạo nhân vật", x - 2, 208, 48, INK, 950)
-    s.blit(image("underline.png", (223, 16)), (x + 98, 241))
+    label(s, "Tạo nhân vật", x - 2, 172, 48, INK, 950)
+    s.blit(image("underline.png", (223, 16)), (x + 98, 205))
+    icon(s, "drop", x + 12, 252, MUTED, 21)
+    label(s, "Thả ảnh PNG, JPG, WebP vào cửa sổ.", x + 33, 252, 15, MUTED)
     choices = [
-        ("open", "folder", "Mở hình vẽ", "O"),
+        ("open", "folder", "Mở ảnh hoặc hình vẽ", "O"),
         ("draw", "pen", "Vẽ trực tiếp", "Enter"),
         ("photo", "camera", "Mở ảnh chụp bản vẽ", "P"),
     ]
     for idx, (action, symbol, title, shortcut) in enumerate(choices):
-        r = pg.Rect(x, 306 + idx * 78, width, 65)
+        r = pg.Rect(x, 289 + idx * 78, width, 65)
         hot = ui.zone(action, r)
         if idx == 0:
             box(s, r, "#B63618" if hot else ACCENT, 7)
@@ -106,11 +109,9 @@ def welcome(ui):
         icon(s, symbol, x + 32, r.centery, fg, 24)
         label(s, title, x + 61, r.centery, 19, fg, 750)
         keycap(s, shortcut, r.right - (40 if shortcut == "Enter" else 32), r.centery, not idx)
-    icon(s, "drop", x + 12, 587, MUTED, 21)
-    label(s, "Hoặc thả ảnh PNG, JPG, WebP vào cửa sổ.", x + 33, 587, 15, MUTED)
-    ui.button("load_saved", (84, 628, 275, 45), "Mở nhân vật đã lưu  (L)", "folder", "outline", size=15)
-    frame = pg.Rect(530, 85, 631, 556)
-    r = pg.Rect(725, 645, 252, 48)
+    ui.button("load_saved", (84, 537, 275, 45), "Mở nhân vật đã lưu  (L)", "folder", "outline", size=15)
+    frame = pg.Rect(578, 65, 534, 471)
+    r = pg.Rect(719, 535, 252, 48)
     art_hover = ui.zone("cover", frame.inflate(-68, -60))
     hot = ui.zone("sample", r) or art_hover
     s.blit(image("cover.png", frame.size), frame.move(0, -3 if hot else 0))
@@ -119,6 +120,7 @@ def welcome(ui):
     icon(s, "play", r.x + 23, r.centery, ACCENT, 21)
     label(s, "Dùng mẫu Mochi", r.x + 46, r.centery, 17, INK, 750)
     keycap(s, "M", r.right - 27, r.centery)
+    draw_project_info(s)
     ui.finish(OPEN_HINTS + [("Enter", "Bắt đầu vẽ"), ("M", "Dùng mẫu Mochi")])
 
 
@@ -215,7 +217,9 @@ def choose_character(screen, photo=False, start=True, previous=None):
                     last = (pos[0] - PAPER.x, pos[1] - PAPER.y)
                     canvas.stroke(last, last, size, pg.Color(tool)[:3][::-1])
             elif e.type == pg.MOUSEMOTION and tool:
-                if tool == "size":
+                if not (e.buttons[0] or e.buttons[2]):
+                    tool, last = None, None
+                elif tool == "size":
                     size = brush_size(pos, 36)
                 elif PAPER.collidepoint(pos):
                     p = (pos[0] - PAPER.x, pos[1] - PAPER.y)
@@ -223,6 +227,6 @@ def choose_character(screen, photo=False, start=True, previous=None):
                     last = p
                 else:
                     last = None
-            elif e.type == pg.MOUSEBUTTONUP:
-                tool = None
+            elif e.type in (pg.MOUSEBUTTONUP, pg.WINDOWFOCUSLOST):
+                tool, last = None, None
         clock.tick(45)

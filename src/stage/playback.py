@@ -1,12 +1,26 @@
 """Trình phát chuyển động và trò chơi, cùng hệ tọa độ với cảnh OpenCV."""
 
+from pathlib import Path
+
 import cv2
 import pygame as pg
 
+from src.motion.video import VIDEO_EXTENSIONS, VideoSource
 from src.stage.background_picker import BackgroundPicker
+from src.stage.game_audio import GameAudio
+from src.stage.motion_picker import (
+    MOTION_DIALOG,
+    change_speed,
+    draw_motion_list,
+    motion_controls,
+)
+from src.stage.recording import Recorder
+from src.stage.scoreboard import results, scoreboard
 from src.stage.session import MODES
+from src.stage.video_controls import draw_record_button, open_videos, toggle_recording
 from src.stage.webcam_preview import draw_preview
 from src.ui import display
+from src.ui.file_dialog import select_path
 from src.ui.studio import (
     BG,
     INK,
@@ -22,12 +36,21 @@ from src.ui.studio import (
 )
 
 
-def _panel(ui, app, current, names, paused, picker, source=None, can_save=False):
+def _panel(ui, app, current, names, paused, picker, recorder, audio, source, can_save=False):
     s = ui.surface
-    camera = current == "webcam"
+    camera = current in ("webcam", "video")
     if camera:
-        draw_preview(s, getattr(source, "preview", None), getattr(source, "preview_points", {}), paused)
+        draw_preview(
+            s, getattr(source, "preview", None), getattr(source, "preview_points", {}),
+            paused, clip=source if current == "video" else None,
+        )
         rule(s, 626)
+    elif current == "preset":
+        motion_controls(ui, source)
+    elif app.mode == "whack":
+        ui.sidebar("Đập chuột", "45 giây  ·  Chuột vàng ×3 điểm")
+    elif app.mode == "obstacle":
+        ui.sidebar("Né vật cản", f"Cấp {app.game.level}  ·  Nhặt khiên để đỡ một đòn")
     else:
         ui.sidebar("Sân khấu", "Chọn chế độ xem hoặc trò chơi.")
     for i, (name, title, symbol) in enumerate(
@@ -44,16 +67,42 @@ def _panel(ui, app, current, names, paused, picker, source=None, can_save=False)
         label(s, title, 937, row.centery, 16 if camera else 17, fg, 750)
         keycap(s, str(i + 1), 1131, row.centery)
     label(s, "Điều khiển", 892, 423, 16, INK, 750)
+    ui.button(
+        "open_video", (1029, 407, 127, 32),
+        "Đổi video" if current == "video" else "Mở video",
+        "movie", "outline", current == "video", 14,
+    )
     labels = {"mouse": "Chuột", "preset": "Mẫu", "webcam": "Webcam"}
     ui.options(names, [labels[key] for key in names], 445, current, 40)
     hint = {
         "mouse": "Di chuột để điều khiển tay",
-        "preset": "Đang phát động tác mẫu",
+        "preset": "M để chọn động tác, phím [ và ] để chuyển bài",
         "webcam": "Đứng lùi để webcam thấy cả hai tay và chân.",
+        "video": "O để đổi video  ·  Phát lại khi hết clip",
     }[current]
     if app.mode == "obstacle" and current == "mouse":
         hint = "Dùng phím mũi tên trái, phải"
-    ui.status(hint, "800 × 600 px", "mouse" if current == "mouse" else "movie", paused)
+    if app.mode == "whack" and current == "mouse":
+        hint = "Di chuột để chạm mục tiêu trước khi vòng màu biến mất"
+    if app.view.enabled:
+        ui.status("Góc nhìn", "", "box", paused)
+        ui.button("turn_left", (156, 729, 36, 34), symbol="back", kind="outline")
+        label(s, f"{app.view.angle(app.view_time):+.0f}°", 229, 746, 15, INK, 750, "center")
+        ui.button("turn_right", (266, 729, 36, 34), symbol="right", kind="outline")
+        ui.button("orbit", (312, 729, 118, 34), "Tự xoay", "restart", "outline", app.view.yaw is None, 14)
+    else:
+        ui.status(hint, "", "mouse" if current == "mouse" else "movie", paused)
+    ui.button("depth", (842, 729, 104, 34), "2.5D", "box", "outline", app.view.enabled, 14)
+    if app.game and audio.device:
+        ui.button(
+            "audio",
+            (486, 729, 104, 34),
+            "Âm thanh" if audio.enabled else "Tắt tiếng",
+            kind="outline",
+            active=audio.enabled,
+            size=13,
+        )
+    draw_record_button(ui, recorder)
     picker.draw(ui, app.scene)
     if can_save:
         ui.button("edit", (892, 642, 90, 54), "Sửa khớp", kind="outline", size=15)
@@ -64,22 +113,71 @@ def _panel(ui, app, current, names, paused, picker, source=None, can_save=False)
     ui.button("pause", (1110, 642, 46, 54), symbol="play" if paused else "pause", kind="primary")
 
 
-def _play(app, sources, first, fps, webcam_factory, save, backgrounds):
+def _can_leave(recorder, ui):
+    """Nếu không lưu được video, giữ sân khấu để người dùng thấy thông báo."""
+    if recorder.active:
+        try:
+            recorder.stop()
+        except OSError as error:
+            ui.notify(f"Không lưu được MP4. {error}")
+            return False
+    return True
+
+
+def _open_video(ui, app, fps, path=None):
+    try:
+        path = path or select_path(video=True, title="Chọn video chuyển động")
+        if path:
+            return VideoSource(app, path, fps)
+    except ImportError as error:
+        if path:
+            ui.notify("Thiếu MediaPipe. Chạy python -m pip install -r requirements.txt")
+        else:
+            ui.notify("Hãy kéo tệp video vào sân khấu.")
+        print(error)
+    except (OSError, RuntimeError, ValueError, cv2.error) as error:
+        print(error)
+        if isinstance(error, FileNotFoundError):
+            ui.notify("Thiếu mô hình tư thế. Chạy python -m tools.download_models")
+        elif isinstance(error, ValueError):
+            ui.notify(str(error))
+        else:
+            ui.notify("Không mở được video. Hãy thử kéo tệp MP4 khác vào sân khấu.")
+    return None
+
+
+def _play(app, sources, first, fps, webcam_factory, save, backgrounds, recorder):
     pg.init()
     screen = pg.display.get_surface()
     if screen is None:
         screen = window()
     ui = Studio(screen)
     picker = BackgroundPicker(app.scene, backgrounds)
+    audio = GameAudio()
     stage = pg.Surface(STAGE.size)
     names = list(sources)
     current = first if first in names else names[0]
-    clock, t = pg.time.Clock(), 0.0
+    if first == "video" and app.motion_video:
+        clip = _open_video(ui, app, fps, app.motion_video)
+        if clip:
+            sources["video"] = clip
+            current = "video"
+    clock, t, elapsed = pg.time.Clock(), 0.0, 0.0
     paused, frame = False, None
+    choosing = False
+    preset = sources.get("preset")
+    waiting = False
     mouse = None
     help_rows = [
         ("1 / 2 / 3", "Chọn chế độ hoặc chơi lại"),
         ("Tab", "Đổi nguồn điều khiển"),
+        ("M  /  [  ]", "Chọn bài hoặc chuyển động tác"),
+        ("O / Kéo thả", "Cho nhân vật làm theo video"),
+        ("R", "Quay hoặc dừng và lưu MP4"),
+        ("V / A / D", "Bật 2.5D hoặc xoay trái, phải"),
+        ("0", "Để máy quay tự xoay"),
+        ("S", "Bật hoặc tắt âm thanh trò chơi"),
+        ("Enter", "Chơi lại khi kết thúc"),
         ("B / Kéo thả", "Thêm ảnh làm phông nền"),
         ("Trái / Phải", "Dịch nhân vật khi dùng chuột"),
         ("Space", "Tạm dừng hoặc tiếp tục"),
@@ -89,10 +187,82 @@ def _play(app, sources, first, fps, webcam_factory, save, backgrounds):
     ui.start(3, True)
     if save:
         help_rows.append(("Ctrl + S", "Lưu nhân vật và phông nền"))
-    _panel(ui, app, current, names, paused, picker, can_save=bool(save))
+    _panel(ui, app, current, names, paused, picker, recorder, audio, sources[current], bool(save))
     while True:
+        view_changed = False
         try:
-            for e, pos, action, key in ui.events():
+            for e, pos, action, key in ui.events(quit_on_escape=False):
+                if action in ("home", "pause_home") or key == pg.K_HOME:
+                    if _can_leave(recorder, ui):
+                        return "home"
+                    choosing = False
+                    continue
+                if choosing:
+                    outside = e.type == pg.MOUSEBUTTONDOWN and not MOTION_DIALOG.collidepoint(pos)
+                    if action == "close_motions" or key in (pg.K_m, pg.K_ESCAPE) or outside:
+                        choosing = False
+                    elif isinstance(action, str) and action.startswith("pick_"):
+                        preset.select(action[5:], transition_from=app)
+                        current, t, choosing, paused = "preset", 0.0, False, False
+                    continue
+                if key == pg.K_ESCAPE:
+                    raise SystemExit
+                dropped = e.type == pg.DROPFILE and Path(e.file).suffix.lower() in VIDEO_EXTENSIONS
+                if action == "open_video" or key == pg.K_o or dropped:
+                    clip = _open_video(ui, app, fps, e.file if dropped else None)
+                    if clip:
+                        if "video" in sources:
+                            sources["video"].close()
+                        sources["video"] = clip
+                        app.motion_video = clip.path
+                        current, t, paused = "video", 0.0, False
+                        if app.game and app.game.finished:
+                            app.set_mode(app.mode)
+                    continue
+                if action == "depth" or key == pg.K_v:
+                    app.view.enabled = not app.view.enabled
+                    view_changed = True
+                    continue
+                if action in ("turn_left", "turn_right") or key in (pg.K_a, pg.K_d):
+                    app.view.turn(-5 if action == "turn_left" or key == pg.K_a else 5, app.view_time)
+                    view_changed = True
+                    continue
+                if action == "orbit" or key == pg.K_0:
+                    app.view.enabled, app.view.yaw = True, None
+                    view_changed = True
+                    continue
+                if action == "record" or key == pg.K_r:
+                    toggle_recording(recorder, ui)
+                    if recorder.active:
+                        paused = False
+                        if app.game and app.game.finished:
+                            app.set_mode(app.mode)
+                            t = 0.0
+                    continue
+                if action == "videos":
+                    open_videos(ui)
+                    continue
+                if action == "audio" or (key == pg.K_s and not getattr(e, "mod", 0) & pg.KMOD_CTRL):
+                    if audio.device:
+                        audio.enabled = not audio.enabled
+                    continue
+                if preset and (action in ("motions", "preset") or key == pg.K_m):
+                    choosing = True
+                    continue
+                if preset and (
+                    action in ("previous_motion", "next_motion")
+                    or key in (pg.K_LEFTBRACKET, pg.K_RIGHTBRACKET)
+                ):
+                    choices = list(preset.choices)
+                    step = -1 if action == "previous_motion" or key == pg.K_LEFTBRACKET else 1
+                    preset.select(
+                        choices[(choices.index(preset.selected) + step) % len(choices)], transition_from=app
+                    )
+                    current, t, paused = "preset", 0.0, False
+                    continue
+                if action == "speed":
+                    t = change_speed(preset, t)
+                    continue
                 if save and (action == "save" or (key == pg.K_s and getattr(e, "mod", 0) & pg.KMOD_CTRL)):
                     try:
                         path = save(app.scene)
@@ -100,20 +270,33 @@ def _play(app, sources, first, fps, webcam_factory, save, backgrounds):
                     except (OSError, ValueError, cv2.error) as err:
                         ui.notify(f"Không thể lưu nhân vật. {err}")
                     continue
-                if action in ("home", "pause_home"):
-                    return "home"
                 if action == "edit" or key == pg.K_BACKSPACE:
+                    if not _can_leave(recorder, ui):
+                        continue
                     app.source = current
                     return "edit"
+                if action == "to_preview":
+                    action = "preview"
+                if (
+                    app.game
+                    and app.game.finished
+                    and (action in ("again", "pause") or key in (pg.K_RETURN, pg.K_SPACE))
+                ):
+                    action = "restart"
                 if key in (pg.K_1, pg.K_2, pg.K_3):
                     action = MODES[key - pg.K_1]
                 elif key == pg.K_TAB:
-                    action = names[(names.index(current) + 1) % len(names)]
+                    action = names[0] if current == "video" else names[(names.index(current) + 1) % len(names)]
                 if action in MODES or action == "restart":
                     app.set_mode(app.mode if action == "restart" else action)
+                    if preset:
+                        preset.select(preset.selected)
                     t, paused = 0.0, False
                 elif action in names:
                     current, paused = action, False
+                    if current == "preset":
+                        preset.select(preset.selected, transition_from=app)
+                        t = 0
                 elif key == pg.K_SPACE or action in ("pause", "pause_stage", "resume"):
                     paused = not paused
                 else:
@@ -122,7 +305,11 @@ def _play(app, sources, first, fps, webcam_factory, save, backgrounds):
                         app.set_scene(scene)
                         paused = False
         except SystemExit:
-            return None
+            if _can_leave(recorder, ui):
+                return None
+            choosing = False
+        if current != "video" and "video" in sources:
+            sources.pop("video").close()
         if webcam_factory and current != "webcam" and sources.get("webcam") is not None:
             sources["webcam"].close()
             sources["webcam"] = None
@@ -140,31 +327,60 @@ def _play(app, sources, first, fps, webcam_factory, save, backgrounds):
                 current = "mouse"
         ui.start(3, True)
         src = sources[current]
-        if STAGE.collidepoint(ui.pointer):
+        if not choosing and not paused and not ui.help and STAGE.collidepoint(ui.pointer):
             mouse = (ui.pointer[0] - STAGE.x, ui.pointer[1] - STAGE.y)
-        if frame is None or (not paused and not ui.help):
+        finished = app.game and app.game.finished
+        if frame is None or not (paused or ui.help or choosing or finished):
+            app.view_time = elapsed
             pressed = pg.key.get_pressed()
             keys = {"left": pressed[pg.K_LEFT], "right": pressed[pg.K_RIGHT]}
             try:
                 pose = src.get(app, t, mouse, keys)
             except (RuntimeError, OSError, ValueError, cv2.error):
-                if current != "webcam" or "mouse" not in sources:
+                if current not in ("webcam", "video") or "mouse" not in sources:
                     raise
                 src.close()
-                sources["webcam"] = None
+                if current == "video":
+                    sources.pop("video")
+                    ui.notify("Video bị gián đoạn. Đã chuyển sang chuột.")
+                else:
+                    sources["webcam"] = None
+                    ui.notify("Mất kết nối webcam. Đã chuyển sang chuột. Bạn có thể mở lại webcam.")
                 current = "mouse"
                 src = sources[current]
-                ui.notify("Mất kết nối webcam. Đã chuyển sang chuột. Bạn có thể mở lại webcam.")
                 pose = src.get(app, t, mouse, keys)
-            frame, text = app.step(*pose, hips_visible=getattr(src, "hips_visible", True))
+            hips_visible = getattr(src, "hips_visible", True)
+            hands_visible = current not in ("webcam", "video") or bool(pose[2])
+            waiting = (app.mode == "obstacle" and not hips_visible) or (
+                app.mode == "whack" and not hands_visible
+            )
+            frame, text = app.step(*pose, hips_visible=hips_visible, hands_visible=hands_visible)
+            if app.game and not waiting:
+                audio.update(app)
             t += 1 / fps
+            if not waiting:
+                elapsed += 1 / fps
+            if recorder.active and not (paused or ui.help or choosing):
+                try:
+                    recorder.write(frame)
+                except (OSError, ValueError) as error:
+                    ui.notify(str(error))
+            finished = app.game and app.game.finished
+            if finished and recorder.active:
+                toggle_recording(recorder, ui)
+        elif view_changed:
+            frame, text = app.step(*pose, hips_visible=hips_visible, hands_visible=hands_visible, redraw=True)
         display.show(stage, frame, f"{text}\n{src.name}")
-        if paused:
+        if app.game:
+            scoreboard(stage, app, waiting)
+        if paused or finished:
             overlay = pg.Surface(stage.get_size(), pg.SRCALPHA)
             overlay.fill((22, 27, 21, 120))
             stage.blit(overlay, (0, 0))
         ui.surface.blit(stage, STAGE)
-        if paused:
+        if finished:
+            results(ui, app)
+        elif paused:
             cx, cy = STAGE.center
             box(ui.surface, (cx - 168, cy - 72, 336, 144), BG, 9, shadow=True)
             label(ui.surface, "Đã tạm dừng", cx, cy - 33, 22, INK, 950, "center")
@@ -172,7 +388,9 @@ def _play(app, sources, first, fps, webcam_factory, save, backgrounds):
             ui.button("resume", (cx + 6, cy + 4, 138, 44), "Tiếp tục", "play", "primary")
             # Đăng ký nền sau hai nút để thao tác trên nút được ưu tiên.
             ui.zone("pause_stage", STAGE)
-        _panel(ui, app, current, names, paused, picker, src, can_save=bool(save))
+        _panel(ui, app, current, names, paused or finished, picker, recorder, audio, src, bool(save))
+        if choosing:
+            draw_motion_list(ui, app, preset)
         ui.finish(help_rows)
         clock.tick(fps)
 
@@ -182,8 +400,24 @@ def run_app(app, sources, first="mouse", fps=30, webcam_factory=None, save=None,
     sources = dict(sources)
     if webcam_factory is not None:
         sources["webcam"] = None
+    recorder = Recorder((app.W, app.H), fps)
     try:
-        return _play(app, sources, first, fps, webcam_factory, save, [] if backgrounds is None else backgrounds)
+        return _play(
+            app,
+            sources,
+            first,
+            fps,
+            webcam_factory,
+            save,
+            [] if backgrounds is None else backgrounds,
+            recorder,
+        )
     finally:
-        if sources.get("webcam") is not None:
-            sources["webcam"].close()
+        try:
+            if sources.get("video") is not None:
+                sources["video"].close()
+            if sources.get("webcam") is not None:
+                sources["webcam"].close()
+        finally:
+            if recorder.active:
+                recorder.stop()

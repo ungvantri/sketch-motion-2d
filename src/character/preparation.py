@@ -14,6 +14,7 @@ from src.character.image_filters import (
     scaled_size,
 )
 from src.character.image_io import save_image
+from src.character.subject_mask import SubjectError, needs_subject, subject_mask
 
 WORK_SIZE = (400, 500)  # rộng, cao theo pixel
 
@@ -27,6 +28,7 @@ class PreparedImage:
     scale: float
     bounds: tuple[int, int, int, int]  # x, y, rộng, cao, không gồm lề
     photo: bool
+    mask_note: str = ""
 
     @property
     def rgba(self):
@@ -66,8 +68,8 @@ class PreparedImage:
             )
 
 
-def prepare_image(original, photo=False, work_size=WORK_SIZE):
-    """Giữ màu gốc cho hiển thị, chỉ dùng ảnh đã lọc để xác định mặt nạ."""
+def prepare_image(original, photo=False, work_size=WORK_SIZE, *, auto_subject=True):
+    """Dùng màu gốc khi tách chủ thể và hiển thị. Chỉ lọc bóng trên nhánh ảnh giấy."""
     drawing, scale, dx, dy = resize_keep_ratio(original, *work_size)
     w, h = scaled_size(*original.shape[1::-1], scale)
     area = np.s_[dy : dy + h, dx : dx + w]
@@ -78,5 +80,13 @@ def prepare_image(original, photo=False, work_size=WORK_SIZE):
     if photo:
         cleaned[area] = denoise(fix_lighting(content))
     mask = np.zeros(drawing.shape[:2], np.uint8)
-    mask[area] = character_mask(cleaned[area])
-    return PreparedImage(original, drawing, cleaned, mask, scale, (dx, dy, w, h), photo)
+    result = character_mask(cleaned[area])
+    note = ""
+    if auto_subject and needs_subject(content, result):
+        try:
+            result = subject_mask(content)
+            note = "Đã tách chủ thể bằng U²-NetP."
+        except SubjectError as exc:
+            note = str(exc)
+    mask[area] = result
+    return PreparedImage(original, drawing, cleaned, mask, scale, (dx, dy, w, h), photo, note)

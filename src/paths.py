@@ -23,6 +23,7 @@ MOCHI_LAYERS = CHARACTERS / "mochi_layers.png"
 
 MODEL_DIR = ASSETS / "models"
 RTMPOSE_MODEL = MODEL_DIR / "rtmpose-m.onnx"
+SUBJECT_MODEL = MODEL_DIR / "u2netp.onnx"
 WEBCAM_MODEL = MODEL_DIR / "pose_landmarker_lite.task"
 EXPERIMENTS = PROJECT_ROOT / "docs" / "experiments"
 
@@ -31,6 +32,7 @@ PACKAGED = getattr(sys, "frozen", False)
 OUTPUTS = (Path(sys.executable).parent if PACKAGED else PROJECT_ROOT) / "outputs"
 SAVED_CHARACTERS = OUTPUTS / "characters"
 PREVIEWS = OUTPUTS / "previews"
+VIDEOS = OUTPUTS / "videos"
 
 
 def prepare_local_dirs() -> None:

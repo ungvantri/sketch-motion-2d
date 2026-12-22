@@ -31,7 +31,9 @@ def _glyph(value, size, color, weight):
     return font(size, weight).render(value, True, color)
 
 
-def label(surface, value, x, y, size=17, color=INK, weight=550, anchor="midleft", limit=None):
+def label(
+    surface, value, x, y, size=17, color=INK, weight=550, anchor="midleft", limit=None
+):
     """Căn chữ theo tâm chiều cao. Thu nhỏ khi tên tệp hoặc phông vượt giới hạn."""
     value = str(value)
     while limit and size > 12 and font(size, weight).size(value)[0] > limit:
@@ -67,7 +69,9 @@ def _panel(size, color, radius, border):
     surf.fill((*pg.Color(border or color)[:3], 0))
     pg.draw.rect(surf, color, surf.get_rect(), border_radius=radius * factor)
     if border:
-        pg.draw.rect(surf, border, surf.get_rect(), factor, border_radius=radius * factor)
+        pg.draw.rect(
+            surf, border, surf.get_rect(), factor, border_radius=radius * factor
+        )
     return pg.transform.smoothscale(surf, size) if factor > 1 else surf
 
 
@@ -130,6 +134,7 @@ class Studio:
     def __init__(self, screen):
         self.screen = screen
         self.surface = pg.Surface(SIZE)
+        self._scaled = None
         self.controls = {}
         self.help = False
         self.message = ""
@@ -156,7 +161,10 @@ class Studio:
     def hit(self, pos):
         if self.help:
             return "help"
-        return next((name for name, rect in self.controls.items() if rect.collidepoint(pos)), None)
+        return next(
+            (name for name, rect in self.controls.items() if rect.collidepoint(pos)),
+            None,
+        )
 
     def zone(self, key, rect):
         self.controls[key] = pg.Rect(rect)
@@ -176,7 +184,14 @@ class Studio:
         label(s, "SketchMotion", pad + 55, middle, 25, ACCENT if home else INK, 990)
         help_x = SIZE[0] - pad - 120
         if can_home:
-            self.button("home", (help_x - 136, middle - 20, 116, 40), "Trang chủ", "home", "outline", size=14)
+            self.button(
+                "home",
+                (help_x - 136, middle - 20, 116, 40),
+                "Trang chủ",
+                "home",
+                "outline",
+                size=14,
+            )
         hot = self.zone("help", (help_x - 7, middle - 20, 135, 40))
         icon(s, "keys", help_x + 8, middle, ACCENT if hot else INK, 20)
         label(s, "Phím tắt", help_x + 26, middle, 14, ACCENT if hot else INK, 750)
@@ -186,18 +201,33 @@ class Studio:
         _work_area(s)
         rule(s, 76, 0, SIZE[0])
         for i, (x, title) in enumerate(
-            [(333, "Nhân vật"), (475, "Tách nền"), (615, "Khung xương"), (791, "Sân khấu")]
+            [
+                (333, "Nhân vật"),
+                (475, "Tách nền"),
+                (615, "Khung xương"),
+                (791, "Sân khấu"),
+            ]
         ):
             active = step == i
             if i < step:
                 icon(s, "check", x + 8, middle, MUTED, 17)
             else:
                 label(s, f"0{i + 1}", x, middle, 13, ACCENT if active else MUTED, 750)
-            r = label(s, title, x + 27, middle, 15, INK if active else MUTED, 750 if active else 550)
+            r = label(
+                s,
+                title,
+                x + 27,
+                middle,
+                15,
+                INK if active else MUTED,
+                750 if active else 550,
+            )
             if active:
                 pg.draw.line(s, ACCENT, (x, 75), (r.right, 75), 3)
 
-    def button(self, key, rect, title="", symbol=None, kind="plain", active=False, size=16):
+    def button(
+        self, key, rect, title="", symbol=None, kind="plain", active=False, size=16
+    ):
         s, r = self.surface, pg.Rect(rect)
         hover = self.zone(key, r)
         if active:
@@ -212,10 +242,24 @@ class Studio:
             box(s, r, bg, 6, border)
         spacing = 27 if symbol and title else 0
         if symbol:
-            x = r.centerx - (font(size, 750).size(title)[0] + 7) // 2 if title else r.centerx
+            x = (
+                r.centerx - (font(size, 750).size(title)[0] + 7) // 2
+                if title
+                else r.centerx
+            )
             icon(s, symbol, x, r.centery, fg, 19 if title else 21)
         if title:
-            label(s, title, r.centerx + spacing // 2, r.centery, size, fg, 750, "center", r.w - spacing - 8)
+            label(
+                s,
+                title,
+                r.centerx + spacing // 2,
+                r.centery,
+                size,
+                fg,
+                750,
+                "center",
+                r.w - spacing - 8,
+            )
         return hover
 
     def sidebar(self, title, hint):
@@ -267,7 +311,9 @@ class Studio:
     def _sync_cursor(self):
         if not self._system_cursors:
             return
-        cursor = pg.SYSTEM_CURSOR_HAND if self.hit(self.pointer) is not None else self.cursor
+        cursor = (
+            pg.SYSTEM_CURSOR_HAND if self.hit(self.pointer) is not None else self.cursor
+        )
         if cursor != self._last_cursor:
             try:
                 pg.mouse.set_cursor(cursor)
@@ -288,25 +334,39 @@ class Studio:
             shade = pg.Surface(SIZE, pg.SRCALPHA)
             shade.fill((29, 30, 22, 108))
             s.blit(shade, (0, 0))
-            h = 148 + len(hints) * 46
+            row_height = min(46, (SIZE[1] - 176) // max(1, len(hints)))
+            h = 148 + len(hints) * row_height
             top = (SIZE[1] - h) // 2
             box(s, (332, top, 536, h), BG, 9, LINE, shadow=True)
             icon(s, "keys", 375, top + 44, INK, 27)
             label(s, "Hướng dẫn nhanh", 402, top + 44, 23, INK, 950)
             icon(s, "close", 824, top + 44, MUTED, 22)
             for i, (key, title) in enumerate(hints):
-                y = top + 97 + i * 46
+                y = top + 97 + i * row_height
                 box(s, (362, y - 17, 123, 34), LIGHT, 4, LINE)
                 label(s, key, 423, y, 15, INK, 750, "center", 114)
                 label(s, title, 503, y, 16, limit=338)
             label(s, "Nhấn để đóng", 600, top + h - 34, 15, MUTED, 550, "center")
         r = self.viewport
-        self.screen.fill(BG)
-        scaled = s if r.size == SIZE else pg.transform.smoothscale(s, r.size)
-        self.screen.blit(scaled, r)
+        full = r.size == self.screen.get_size()
+        if not full:
+            self.screen.fill(BG)
+        if r.size == SIZE:
+            self.screen.blit(s, r)
+        elif (
+            full
+            and self.screen.get_masks() == s.get_masks()
+            and self.screen.get_bitsize() == s.get_bitsize()
+        ):
+            pg.transform.smoothscale(s, r.size, self.screen)
+        else:
+            if self._scaled is None or self._scaled.get_size() != r.size:
+                self._scaled = pg.Surface(r.size, depth=s)
+            pg.transform.smoothscale(s, r.size, self._scaled)
+            self.screen.blit(self._scaled, r)
         pg.display.flip()
 
-    def events(self):
+    def events(self, *, quit_on_escape=True):
         """Phát sự kiện kèm vị trí trong thiết kế và tên nút nhấn."""
         for event in pg.event.get():
             if event.type == pg.QUIT:
@@ -316,10 +376,14 @@ class Studio:
             clicked = event.type == pg.MOUSEBUTTONDOWN and event.button == 1
             action = self.hit(pos) if clicked else None
             if self.help:
+                # Trình sửa vẫn cần kết thúc nét cọ nếu người dùng nhả chuột
+                # hoặc chuyển cửa sổ trong lúc bảng phím tắt đang mở.
+                if event.type in (pg.MOUSEBUTTONUP, pg.WINDOWFOCUSLOST):
+                    yield event, pos, None, None
                 if key is not None or clicked:
                     self.help = False
                 continue
-            if key == pg.K_ESCAPE:
+            if key == pg.K_ESCAPE and quit_on_escape:
                 raise SystemExit
             if key == pg.K_F1 or action == "help":
                 self.help = True

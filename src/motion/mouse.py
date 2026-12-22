@@ -7,6 +7,8 @@ ARMS_DOWN = {"upper_arm_r": 90, "forearm_r": 90, "upper_arm_l": 90, "forearm_l":
 
 def reach_angles(app, side, target, root):
     """Góc hai xương của tay 'side' để cổ tay chạm 'target' (dùng động học nghịch)."""
+    if app.view.enabled:
+        target = app.camera(root).unproject(target, f"wrist_{side}")
     up, fo = two_bone_ik(
         app.shoulder(side, root),
         target,
@@ -27,7 +29,7 @@ class MouseSource:
 
     def get(self, app, t, mouse, keys):
         self.x += 8 * (keys.get("right", 0) - keys.get("left", 0))
-        self.x = max(60, min(app.W - 60, self.x))
+        self.x = app.clamp_x(self.x)
         root = (self.x, app.root0[1])
         angles, valid = dict(ARMS_DOWN), set()
         if app.mode != "obstacle" and mouse is not None:

@@ -29,10 +29,10 @@ def sheet(s, r):
             pg.draw.line(s, "#A8AA9D", (x, y), (x, y + dy))
 
 
-def brush_controls(ui, y, width, limit):
+def brush_controls(ui, y, width, limit, title="Cỡ cọ", unit=" px"):
     s = ui.surface
-    label(s, "Cỡ cọ", 892, y, 16, INK, 750)
-    label(s, f"{width} px", 1156, y, 16, ACCENT, 750, "midright")
+    label(s, title, 892, y, 16, INK, 750)
+    label(s, f"{width}{unit}", 1156, y, 16, ACCENT, 750, "midright")
     ui.zone("brush", (892, y + 14, 264, 34))
     x = 902 + round(244 * (width - 1) / (limit - 1))
     box(s, (902, y + 28, 244, 6), LINE, 3)

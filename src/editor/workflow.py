@@ -29,7 +29,9 @@ def edit_character(screen, project=None, mask_first=True, photo=False):
                 prepared.mask,
                 prepared.bounds,
                 prepared.cleaned if prepared.photo else None,
+                mask_note=prepared.mask_note,
             )
+            prepared.mask_note = ""
             if mask is None:
                 draft = prepared.original if project.origin == "draw" else None
                 project = None
