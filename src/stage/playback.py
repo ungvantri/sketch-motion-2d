@@ -135,7 +135,12 @@ def _play(app, sources, first, fps, webcam_factory, save):
                 sources[current] = webcam_factory()
             except (ImportError, RuntimeError, OSError, ValueError, cv2.error) as err:
                 print("Webcam chưa dùng được, chuyển sang chuột.", err)
-                ui.notify("Không mở được webcam. Đã chuyển sang chuột.")
+                if isinstance(err, (FileNotFoundError, ValueError)):
+                    ui.notify("Kiểm tra mô hình webcam. Chạy python -m tools.download_models")
+                elif isinstance(err, ImportError):
+                    ui.notify("Thiếu MediaPipe. Chạy python -m pip install -r requirements.txt")
+                else:
+                    ui.notify("Không mở được webcam. Đã chuyển sang chuột.")
                 current = "mouse"
         ui.start(3, True)
         src = sources[current]
@@ -155,7 +160,7 @@ def _play(app, sources, first, fps, webcam_factory, save):
                 src = sources[current]
                 ui.notify("Mất kết nối webcam. Đã chuyển sang chuột. Bạn có thể mở lại webcam.")
                 pose = src.get(app, t, mouse, keys)
-            frame, text = app.step(*pose)
+            frame, text = app.step(*pose, hips_visible=getattr(src, "hips_visible", True))
             t += 1 / fps
         display.show(stage, frame, f"{text}\n{src.name}")
         if paused:

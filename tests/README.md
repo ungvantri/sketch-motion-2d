@@ -30,3 +30,9 @@ Các bài kiểm thử được xếp theo phần cần kiểm tra. Mở [nhân 
 [Xem phân công kiểm tra](../tasks/README.md).
 
 Khi cần tìm lỗi, kiểm tra tư thế gốc trước, sau đó phát động tác mẫu rồi mới dùng webcam. Ghi kết quả từng lần chạy theo [mẫu thực nghiệm](../docs/experiments/README.md).
+
+## Kiểm tra mô hình không mở webcam
+
+`python main.py --check-models` xác nhận trọng số, khả năng chạy ONNX và MediaPipe. [Ca nhận khớp](rigging/test_image_pose.py) chạy trên ảnh thật của mẫu Mochi và bốn tư thế dựng lại khi có ONNX. [Ca MediaPipe](stage/test_webcam_preview.py) đưa hai khung đen vào bộ nhận diện và xác nhận mã không mở camera. Tệp sai mã băm bị từ chối trước khi truy cập thiết bị.
+
+`python -m tools.experiments.pose_models --reference` đối chiếu trên ảnh người của Google. [Bảng kết quả](../docs/report/Report.md#kiem-tra-mo-hinh) tách riêng vị trí khớp ảnh, khớp xem trước và mốc điều khiển. Các ca liên quan thiết bị trong pytest dùng mô phỏng. Khi thiếu cả hai tệp trọng số, ba ca cần mô hình thật được bỏ qua.

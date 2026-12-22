@@ -39,15 +39,20 @@
 
 **Một lần giơ tay đi qua những đâu?** [MediaPipe](src/motion/webcam_tracking.py) tìm khuỷu và cổ tay người chơi. [Bộ ánh xạ](src/motion/pose_mapping.py) tính hướng cẳng tay. [Cây xương](src/rigging/skeleton.py) giữ chiều dài tay của hình vẽ. [Bộ ghép ảnh](src/rendering/compositor.py) xoay cẳng tay và ghép lên nền. [Sân khấu](src/stage/session.py) dùng chính khung đó để chấm điểm.
 
-[Tra cứu chi tiết từng file](docs/report/bao_cao_nguyen_quang_vinh.md#ma-nguon)
+[Đọc theo thứ tự xây dựng dự án và tra từng tệp](docs/report/huong_dan_ma_nguon.md)
 
 <a id="chay-thu"></a>
 
 ## Chạy thử
 
+**Bản Windows đã đóng gói.** Nếu có `SketchMotion-Windows.zip`, giải nén cả thư mục rồi mở `SketchMotion.exe`. Giữ `_internal/` cạnh tệp EXE. Hai mô hình đi kèm và chạy ngoại tuyến. [Cách tạo lại bản ZIP từ mã nguồn](docs/report/huong_dan_ma_nguon.md#dong-goi).
+
+**Từ mã nguồn.** Mở terminal ở thư mục có `main.py`. Lệnh `--check-models` thử hai mô hình trên ảnh có sẵn mà không mở thiết bị.
+
 ```bash
 python -m pip install -r requirements.txt
 python -m tools.download_models
+python main.py --check-models
 python main.py
 ```
 
@@ -66,7 +71,7 @@ Trên Windows, nếu dùng môi trường ảo đã cài trong thư mục dự �
 | Nhân vật | Chọn **Vẽ trực tiếp**, **Mở hình vẽ** (`O`), **Mở ảnh chụp bản vẽ** (`P`) hoặc **Dùng mẫu Mochi** (`M`). Bạn cũng có thể bấm lên hình mèo Mochi để mở mẫu. Có thể kéo ảnh vào cửa sổ. Hộp chọn tệp cần Tk. |
 | Vẽ | Chọn một trong 12 màu, kéo thanh cỡ cọ hoặc lăn chuột. Chuột phải tẩy nhanh. `Z` và `Y` hoàn tác và làm lại. `C` xóa bản vẽ. |
 | Tách nền | Tô hoặc xóa mặt nạ. Dùng `Tab` so sánh với ảnh gốc và ảnh sau lọc nếu có. `-` và `+` thay đổi tỷ lệ xem. Bấm **Tự nhận khớp** để phân tích ảnh. |
-| Khung xương | Xem phương pháp đã dùng, rê chuột xem tên khớp. Kiểm tra các điểm cam và kéo để chỉnh. `R` đặt lại, `H` ẩn hoặc hiện xương. |
+| Khung xương | Xem phương pháp đã dùng, rê chuột xem tên khớp. Kiểm tra các điểm cam và kéo để chỉnh. `Tab` chọn điểm, ưu tiên điểm cam. Mũi tên dịch 1 px, giữ Shift để dịch 5 px. `Z` và `Y` hoàn tác và làm lại. `R` đặt lại, `H` ẩn hoặc hiện xương. |
 | Sân khấu | `1` xem thử, `2` đập chuột, `3` né vật cản. `Tab` đổi nguồn. Khi dùng chuột, phím trái và phải dịch nhân vật. Chọn phông thung lũng ban ngày, hoàng hôn hoặc đêm trăng. `Space` tạm dừng hoặc tiếp tục. **Sửa khớp** giữ ảnh, mặt nạ và lựa chọn sân khấu, lượt chơi bắt đầu lại. |
 
 Dùng `Enter` để sang bước tiếp theo, `Backspace` để quay lại, `F1` để xem trợ giúp và `Esc` để thoát. Bấm **Trang chủ**, logo SketchMotion hoặc phím `Home` để quay về màn hình chọn nhân vật. Khi [tạm dừng](docs/experiments/2026-12-20/editor_and_webcam/paused.png), chọn **Trang chủ** để kết thúc lượt chơi hoặc **Tiếp tục** để chơi tiếp. Về trang chủ từ sân khấu sẽ bỏ các chỉnh sửa chưa lưu.
@@ -85,7 +90,7 @@ Tệp này chứa ảnh gốc, mặt nạ, khớp gợi ý, khớp đã chỉnh 
 
 ## Nhận khớp trên máy
 
-[Tra cứu từng thư mục và tệp nguồn](docs/report/bao_cao_nguyen_quang_vinh.md#ma-nguon) · [Thử mô hình và đọc kết quả JSON](docs/report/bao_cao_nguyen_quang_vinh.md#chay-thu)
+[Cách nạp trọng số](docs/report/huong_dan_ma_nguon.md#mo-hinh) · [Đo sai số trên hình vẽ và ảnh người](docs/report/Report.md#kiem-tra-mo-hinh)
 
 | Muốn kiểm tra | Tệp mô hình | Mã xử lý |
 | --- | --- | --- |
@@ -96,6 +101,8 @@ Tệp này chứa ảnh gốc, mặt nạ, khớp gợi ý, khớp đã chỉnh 
 - **Khi khó nhận diện**, ứng dụng hiển thị nguồn **Mặt nạ** hoặc **Khung mẫu** để người dùng chỉnh tay. Mochi dùng bộ khớp và các lớp vẽ sẵn. Muốn thử mô hình trên hình riêng, chọn **Mở hình vẽ**.
 - **Webcam** dùng [MediaPipe Pose Landmarker Lite](https://developers.google.com/edge/mediapipe/solutions/vision/pose_landmarker/python). Chọn nguồn Webcam hoặc chạy `python main.py --sample --source webcam`. Camera chỉ mở khi chọn nguồn này. [Góc trên bên phải](docs/experiments/2026-12-22/character_editor/webcam_simulated.png) hiển thị ảnh lật gương và xương theo tư thế của bạn. Nếu chưa rõ tư thế, hãy lùi lại để camera thấy đủ tay chân. Phím cách dừng cả chuyển động lẫn hình xem trước. Đổi sang Chuột hoặc Mẫu để tắt camera. Nếu mở thất bại, ứng dụng thông báo và chuyển về chuột.
 - [Trình tải mô hình](tools/download_models.py) lấy trọng số từ OpenMMLab và Google, lưu trong `assets/models/`. Sau khi tải, cả hai nhánh chạy tại máy, không gửi ảnh đi. Dựng lại minh họa chỉ cần cài thêm `resvg-py` rồi chạy `python -m tools.art.generate`. Phông [Be Vietnam Pro](https://fonts.google.com/specimen/Be+Vietnam+Pro) kèm [giấy phép OFL](assets/ui/fonts/OFL-BeVietnamPro.txt).
+
+**Khi mất khớp.** Trò đập chuột chỉ xét tay có đủ vai, khuỷu và cổ tay. Thiếu một trong hai hông thì trò né giữ nguyên vật rơi và điểm đến khi thấy đủ hông.
 
 **Điều khiển toàn thân.** Đứng trong khung để thấy cả đầu gối và cổ chân. Khi webcam mất tín hiệu 30 khung liên tiếp, ứng dụng chuyển sang chuột. Chọn lại **Webcam** để kết nối lại. Nguồn **Mẫu** phát vẫy tay, gập khuỷu, dang tay và dịch ngang, sau đó phát chuỗi JSON nếu có.
 
@@ -122,6 +129,8 @@ Sửa mặt nạ trước khi dựng xương sẽ cập nhật gợi ý khớp. 
 
 ## Kiểm tra và thực nghiệm
 
+`python -m tools.experiments.pose_models` chạy tám trường hợp hình vẽ và kiểm tra ảnh đen. Thêm `--reference` để tải ảnh người công khai cùng tọa độ kiểm thử MediaPipe do Google cung cấp. Cả hai cách đều không mở webcam. Xem `outputs/pose_models/` hoặc [ảnh đã đối chiếu](docs/experiments/2026-12-22/pose_models/khop.png).
+
 | Mục đích | Lệnh |
 | --- | --- |
 | Kiểm tra toàn bộ | `python -m pytest tests -q` |
@@ -136,7 +145,6 @@ Các lệnh tạo lại dữ liệu sẽ ghi vào thư mục tương ứng. [K�
 
 ## Báo cáo
 
-- [Báo cáo kỹ thuật về nhận khớp và cấu trúc mã nguồn](docs/report/bao_cao_nguyen_quang_vinh.md) giải thích hai mô hình, luồng từ khớp đến chuyển động và vai trò của từng tệp nguồn.
+- [Hướng dẫn mã nguồn](docs/report/huong_dan_ma_nguon.md) đi từ lúc dựng dự án đến từng hàm, tài nguyên và dữ liệu trung gian.
 - [Report.md](docs/report/Report.md) là bản nguồn để cập nhật nội dung.
-- [Nhật ký dọn dự án](docs/report/nhat_ky_don_dep.md) ghi các tệp đã xóa và lý do.
 - [Report.docx](docs/report/Report.docx) là bản Word gốc cần giữ nguyên.

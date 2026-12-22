@@ -74,9 +74,11 @@ class StageSession:
         else:
             self.game = None
 
-    def step(self, angles, root, valid):
+    def step(self, angles, root, valid, *, hips_visible=True):
         """Xử lý một khung hình: tư thế -> biến dạng -> ghép lớp -> cập nhật game."""
-        self.frame_no += 1
+        waiting = self.mode == "obstacle" and not hips_visible
+        if not waiting:
+            self.frame_no += 1
         joints, deltas = self.skel.pose(angles, root)
         forearms = {} if self.mode == "whack" else None
         frame, alpha = render_character(self.parts, self.skel, joints, deltas, self.bg, forearms=forearms)
@@ -87,7 +89,10 @@ class StageSession:
             draw_mole(frame, self.game.target)
             text += f" | Điểm: {self.game.score}"
         elif self.mode == "obstacle":
-            self.game.advance(self.frame_no, self.last_box, alpha)
+            if not waiting:
+                self.game.advance(self.frame_no, self.last_box, alpha)
             draw_obstacles(frame, self.game.obstacles, self.game.size)
             text += f" | Né được: {self.game.score} | Va chạm: {self.game.hits}"
+            if waiting:
+                text += " | Đưa hai bên hông vào khung hình"
         return frame, text

@@ -38,3 +38,7 @@ Huân phụ trách chuyển tư thế người dùng thành các ảnh bộ ph�
 Các dấu tích phản ánh chức năng đã cài đặt và kiểm tra bằng chương trình. [Ánh xạ](../src/motion/pose_mapping.py) lấy 12 mốc để điều khiển hai tay, hai chân, thân và hông. [Nguồn mẫu](../src/motion/presets.py) dùng chung bước tính tư thế và dựng hình trên sân khấu. [KT04](../tests/rendering/test_affine.py) đối chiếu khuỷu và cổ tay. [KT05](../tests/motion/test_missing_wrist.py) và [kiểm thử webcam](../tests/stage/test_webcam_preview.py) dùng dữ liệu mô phỏng.
 
 [Xem ảnh con, điểm neo và tọa độ trước, sau lọc](../docs/experiments/2026-12-22/motion_details/ket_qua.md). Các lớp biến đổi trong OpenCV dùng BGRA. Góc, tay hợp lệ và lớp ảnh được xử lý trong cùng lần gọi `StageSession.step()`, với `frame_no` làm số thứ tự. MediaPipe nhận mốc thời gian tăng dần theo mili giây. Chưa xác nhận độ trễ, tình trạng che tay hoặc chất lượng nhận diện bằng camera vật lý.
+
+## Đối chiếu ngày 22/12/2026
+
+[PoseDetector](../src/motion/webcam_tracking.py) chạy độc lập với thiết bị. [Phép kiểm tra](../docs/report/Report.md#bang-410) dùng một ảnh người công khai của Google và bộ tọa độ đi kèm. Nhận đủ 12 mốc điều khiển, độ lệch trung bình 5,34 px trên ảnh 1.000 × 667. [Kiểm thử](../tests/stage/test_webcam_preview.py) kiểm tra điểm có độ hiện diện thấp, mất hông và tệp trọng số lỗi. Giữ mục webcam vật lý chưa đánh dấu theo lịch thử riêng của nhóm.

@@ -73,6 +73,27 @@ def test_missing_weights_fall_back_without_download(tmp_path):
     assert "Chưa tải" in est.note
 
 
+def test_corrupt_weights_still_allow_manual_editing(tmp_path):
+    path = tmp_path / "model.onnx"
+    path.write_bytes(b"bad model")
+    p = prepare_image(draw_character())
+    est = pose.estimate_joints(p.drawing, p.mask, path)
+    assert est.method == "Mặt nạ" and "Không mở" in est.note
+
+
+def test_misplaced_knee_is_flagged_and_arm_across_image_rejected():
+    p = prepare_image(draw_character())
+    points = np.zeros((17, 2))
+    points[5:] = [REST_JOINTS[f"{limb}_{side}"] for limb in pose.LIMBS for side in "rl"]
+    points[13] = REST_JOINTS["shoulder_r"]
+    box = cv2.boundingRect(p.mask)
+    estimate = pose._assemble(points, np.ones(17), p.mask, box, None)
+    assert estimate.uncertain == ("knee_r",)
+    assert estimate.joints["knee_r"] == (224, 376)
+    points[9] = points[10]
+    assert pose._assemble(points, np.ones(17), p.mask, box, None) is None
+
+
 def test_low_confidence_falls_back_to_editable_template(monkeypatch, tmp_path):
     model = tmp_path / "empty.onnx"
     model.touch()
@@ -92,3 +113,15 @@ def test_installed_rtmpose_runs_locally():
     points, quality = pose._predict(pose._session(pose.MODEL), p.drawing, cv2.boundingRect(p.mask))
     assert points.shape == (17, 2) and quality.shape == (17,)
     assert np.isfinite(points).all() and np.isfinite(quality).all()
+
+
+@pytest.mark.skipif(not pose.MODEL.is_file(), reason="Chưa tải RTMPose")
+def test_rtmpose_handles_bent_and_lowered_arms():
+    from tools.experiments.pose_models import compare_drawings
+
+    scores, _ = compare_drawings()
+    for name in ("mochi.png", "gap_tay", "ha_mot_tay", "cheo_hai_tay", "ha_hai_tay"):
+        row = scores[name]
+        assert row["method"] == "RTMPose", name
+        assert row["mean_px"] < 20 and row["max_px"] < 45, name
+    assert {"knee_l", "knee_r"} <= set(scores["ha_hai_tay"]["flagged"])

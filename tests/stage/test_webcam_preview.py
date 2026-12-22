@@ -7,7 +7,6 @@ from unittest.mock import Mock, patch
 os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
 os.environ.setdefault("SDL_AUDIODRIVER", "dummy")
 
-import cv2
 import numpy as np
 import pygame as pg
 import pytest
@@ -15,7 +14,8 @@ import pytest
 from src.character.mochi import MOCHI_JOINTS, mochi
 from src.motion.mouse import MouseSource
 from src.motion.webcam import WebcamSource
-from src.motion.webcam_tracking import PoseTracker
+from src.motion.webcam_tracking import PoseDetector, PoseTracker
+from src.paths import WEBCAM_MODEL
 from src.stage.playback import run_app
 from src.stage.session import StageSession
 from src.stage.webcam_preview import VIDEO, draw_preview
@@ -36,20 +36,67 @@ def app():
 
 
 def test_mirror_image_and_leg_landmark_together():
-    tracker = PoseTracker.__new__(PoseTracker)
-    tracker.cv2, tracker.mp = cv2, Mock()
-    tracker.cap, tracker.landmarker = Mock(), Mock()
+    tracker = PoseDetector.__new__(PoseDetector)
+    tracker.mp, tracker.landmarker = Mock(), Mock()
     tracker.t_ms = 0
     frame = np.zeros((240, 320, 3), np.uint8)
     frame[:, :160] = (12, 45, 86)
-    tracker.cap.read.return_value = True, frame
-    landmarks = [SimpleNamespace(x=0.5, y=0.5, visibility=0.0) for _ in range(33)]
-    landmarks[26] = SimpleNamespace(x=0.25, y=0.75, visibility=0.98)
+    landmarks = [SimpleNamespace(x=0.5, y=0.5, visibility=0.0, presence=None) for _ in range(33)]
+    landmarks[26] = SimpleNamespace(x=0.25, y=0.75, visibility=0.98, presence=1.0)
+    landmarks[16] = SimpleNamespace(x=0.20, y=0.25, visibility=1.0, presence=0.1)
     tracker.landmarker.detect_for_video.return_value.pose_landmarks = [landmarks]
-    mirrored, points = tracker.read()
+    mirrored, points = tracker.detect(frame)
+    assert points["wrist_r"][1] == 0.1
     assert points["knee_r"] == ((0.75, 0.75), 0.98)
     assert tuple(mirrored[180, 240]) == (12, 45, 86)
     assert tuple(mirrored[180, 80]) == (0, 0, 0)
+
+
+def test_wrong_weights_never_open_camera(tmp_path):
+    path = tmp_path / "mau.task"
+    path.write_bytes(b"not a model")
+    with patch("cv2.VideoCapture") as camera, pytest.raises(ValueError, match="Sai trọng số"):
+        PoseTracker(path)
+    camera.assert_not_called()
+
+
+@pytest.mark.skipif(not WEBCAM_MODEL.is_file(), reason="Chưa tải mô hình MediaPipe")
+def test_installed_detector_rejects_empty_frames_without_camera():
+    pytest.importorskip("mediapipe")
+    with patch("cv2.VideoCapture") as camera:
+        detector = PoseDetector(WEBCAM_MODEL)
+        try:
+            with patch("time.monotonic_ns", return_value=50_000_000):
+                for t in (50, 51):
+                    _, points = detector.detect(np.zeros((240, 320, 3), np.uint8))
+                    assert not points and detector.t_ms == t
+        finally:
+            detector.close()
+    camera.assert_not_called()
+
+
+def test_lost_hip_stops_obstacles_until_recovery(screen, app, monkeypatch):
+    frame = np.zeros((240, 320, 3), np.uint8)
+    hips = {"hip_l": ((0.35, 0.55), 0.9), "hip_r": ((0.65, 0.55), 0.9)}
+    app.set_mode("obstacle")
+    app.game.spawn(20)
+    app.game.obstacles[0]["y"] = app.H - 5
+
+    def events():
+        yield []
+        yield []
+        assert app.frame_no == 0 and app.game.score == app.game.hits == 0
+        assert app.game.obstacles[0]["y"] == app.H - 5
+        yield []
+        assert app.frame_no == 1 and app.game.score == 1
+        yield [pg.event.Event(pg.QUIT)]
+
+    monkeypatch.setattr(pg.event, "get", events().__next__)
+    with patch("src.motion.webcam.PoseTracker") as factory:
+        factory.return_value.read.side_effect = [(None, {}), (frame, {"hip_l": hips["hip_l"]}), (frame, hips)]
+        run_app(
+            app, {"mouse": MouseSource(app)}, first="webcam", webcam_factory=lambda: WebcamSource(app, "test")
+        )
 
 
 def test_preview_replaces_missing_points_and_dropped_frames(app):

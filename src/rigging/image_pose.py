@@ -7,6 +7,7 @@ from functools import lru_cache
 import cv2
 import numpy as np
 
+from src.model_files import read_model
 from src.paths import RTMPOSE_MODEL
 from src.rigging.mask_pose import fit_template, suggest_joints
 
@@ -30,7 +31,8 @@ def _session(model):
 
     options = ort.SessionOptions()
     options.intra_op_num_threads = 2
-    return ort.InferenceSession(str(model), sess_options=options, providers=["CPUExecutionProvider"])
+    data = read_model(model, RTMPOSE_MODEL.name)
+    return ort.InferenceSession(data, sess_options=options, providers=["CPUExecutionProvider"])
 
 
 def _predict(session, bgr, box):
@@ -51,23 +53,26 @@ def _predict(session, bgr, box):
 
 
 def _large_head(mask, box):
-    """Tìm eo cổ dưới phần đầu lớn của tranh chibi bằng bề rộng từng hàng."""
+    """Tìm eo cổ trước dải tay. Không lấy eo bụng hoặc bàn tay làm cổ."""
     x, y, w, h = box
     if h < 80:
         return None
-    widths = np.count_nonzero(mask[y : y + h, x : x + w], axis=1)
-    left, right = int(0.30 * h), int(0.58 * h)
-    neck = left + np.argmin(widths[left:right])
-    # Một dải tay dang ngang cũng có thể là hàng rộng nhất trên ảnh.
-    # Dùng trung vị phần trên để tránh nhầm dải này với đầu.
-    if (
-        np.median(widths[:left]) < 0.60 * w
-        or widths[neck] < 0.12 * w
-        or widths[neck] > 0.67 * w
-        or widths[neck:].max() < 1.25 * widths[neck]
-    ):
+    on = mask[y : y + h, x : x + w] > 0
+    start, end = int(0.30 * h), int(0.50 * h)
+    head = on[:start]
+    width = np.median(head.sum(axis=1))
+    if width < max(0.48 * w, 0.32 * h):
         return None
-    return int(y + neck)
+    # Lấy tâm từ đầu vì một cánh tay giơ lên có thể làm lệch tâm hộp bao.
+    rows = head[head.sum(axis=1) >= width]
+    center = int(np.median((rows.argmax(1) + w - rows[:, ::-1].argmax(1)) / 2))
+    # Chỉ đếm dải liền mạch chứa đường giữa. Loại găng tay tách rời ở hai mép.
+    widths = np.logical_and.accumulate(on[:, center:], axis=1).sum(1)
+    widths += np.logical_and.accumulate(on[:, :center][:, ::-1], axis=1).sum(1)
+    neck = start + int(np.argmin(widths[start:end]))
+    if not 0.12 * w <= widths[neck] <= 0.95 * width or widths[neck:].max() < 1.15 * widths[neck]:
+        return None
+    return y + neck, x + center
 
 
 def _pose_inputs(drawing, mask, box):
@@ -75,24 +80,24 @@ def _pose_inputs(drawing, mask, box):
     bgr = drawing[..., :3].copy()
     bgr[mask == 0] = 255
     x, y, w, h = box
-    neck = _large_head(mask, box)
-    if neck is not None:
-        center = int(np.mean(np.flatnonzero(mask[neck])))
-        for ratio in (0.35, 0.29):
-            head_h = round((y + h - neck) * ratio)
-            head_w = round(head_h * w / (neck - y))
+    head = _large_head(mask, box)
+    if head is not None:
+        neck, center = head
+        for cut, ratio in ((neck, 0.35), (neck, 0.43), (neck - round(0.03 * h), 0.43)):
+            head_h = round((y + h - cut) * ratio)
+            head_w = round(head_h * w / (cut - y))
             x0 = center - head_w // 2
-            if x0 < 0 or x0 + head_w > mask.shape[1] or head_h >= neck - y:
+            if x0 < 0 or x0 + head_w > mask.shape[1] or head_h >= cut - y:
                 continue
             probe = bgr.copy()
-            probe[:neck] = 255
-            probe[neck - head_h : neck, x0 : x0 + head_w] = cv2.resize(
-                bgr[y:neck, x : x + w], (head_w, head_h), interpolation=cv2.INTER_AREA
+            probe[:cut] = 255
+            probe[cut - head_h : cut, x0 : x0 + head_w] = cv2.resize(
+                bgr[y:cut, x : x + w], (head_w, head_h), interpolation=cv2.INTER_AREA
             )
             bounds = cv2.boundingRect((probe.min(axis=2) < 205).astype(np.uint8))
             if bounds[2] and bounds[3]:
                 yield probe, bounds, neck
-    yield bgr, box, neck
+    yield bgr, box, None
 
 
 def _assemble(points, scores, mask, box, neck):
@@ -124,6 +129,19 @@ def _assemble(points, scores, mask, box, neck):
             k = 5 + 2 * i + idx
             px, py = points[k]
             key = f"{name}_{side}"
+            # Với chân đứng thẳng, mô hình đôi khi đặt gối lên tay áo.
+            # Chỉ nội suy khi hai đầu mút đáng tin và đánh dấu để người vẽ kiểm tra.
+            if name == "knee":
+                hip, ankle = points[k - 2], points[k + 2]
+                leg_h = ankle[1] - hip[1]
+                if (
+                    leg_h > 0.15 * h
+                    and abs(ankle[0] - hip[0]) < 0.35 * leg_h
+                    and min(scores[k - 2], scores[k + 2]) >= 0.15
+                    and not hip[1] + 0.12 * leg_h < py < ankle[1] - 0.12 * leg_h
+                ):
+                    px, py = (hip + ankle) / 2
+                    uncertain.append(key)
             if not (0 <= px < mask.shape[1] and 0 <= py < mask.shape[0] and mask[int(py), int(px)]):
                 d = np.square(xs - px) + np.square(ys - py)
                 nearest = d.argmin()
@@ -146,7 +164,12 @@ def _assemble(points, scores, mask, box, neck):
         for side in ("l", "r"):
             if np.linalg.norm(np.subtract(result[a + "_" + side], result[b + "_" + side])) < h * 0.025:
                 return None
-    return JointEstimate(result, "RTMPose", "Đã nhận diện khung xương", tuple(uncertain))
+    for side in ("l", "r"):
+        upper = np.linalg.norm(np.subtract(result[f"shoulder_{side}"], result[f"elbow_{side}"]))
+        forearm = np.linalg.norm(np.subtract(result[f"elbow_{side}"], result[f"wrist_{side}"]))
+        if max(upper, forearm) > 3 * min(upper, forearm):
+            return None
+    return JointEstimate(result, "RTMPose", "Đã nhận diện khung xương", tuple(dict.fromkeys(uncertain)))
 
 
 def estimate_joints(drawing, mask, model=MODEL):
@@ -172,4 +195,5 @@ def estimate_joints(drawing, mask, model=MODEL):
     try:
         return JointEstimate(suggest_joints(mask), "Mặt nạ", reason)
     except ValueError:
-        return JointEstimate(fit_template(box), "Khung mẫu", reason)
+        template = fit_template(box)
+        return JointEstimate(template, "Khung mẫu", "Hãy chỉnh khớp theo hình vẽ", tuple(template))

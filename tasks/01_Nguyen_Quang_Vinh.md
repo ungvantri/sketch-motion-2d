@@ -45,3 +45,7 @@ Vinh phụ trách ảnh đầu vào và màn hình PyGame. Phần xử lý ảnh
 | KT01, KT02, KT08 | [Kết quả và ảnh](../docs/experiments/2026-12-20/mask_and_collision/ket_qua.md), [so sánh ba phương pháp](../docs/experiments/2026-12-20/background_removal/ket_qua.md), [chạy hai trò chơi](../docs/experiments/2026-12-20/gameplay/ket_qua.md). |
 
 Chạy `python -m pytest tests -q` rồi `python -m tools.experiments.mask_and_collision`. Dùng `python main.py --sample --mode obstacle` để thử né bằng mũi tên. Với ảnh riêng, dùng `python main.py --image anh.png --export outputs/nhan_vat`.
+
+## Kiểm tra tích hợp ngày 22/12/2026
+
+Đã kiểm tra giữ điểm người dùng sửa khi quay lại mặt nạ, dịch khớp bằng phím và hoàn tác. [Kiểm thử giao diện](../tests/stage/test_navigation.py) dùng sự kiện PyGame. [Kiểm thử né vật cản](../tests/stage/test_webcam_preview.py) xác nhận vật, điểm và thời gian trò chơi đứng yên nếu thiếu hông. Xem [tài liệu bàn giao](../docs/report/Report.md#ban-giao). Dữ liệu ảnh giấy vẫn là mẫu mô phỏng.

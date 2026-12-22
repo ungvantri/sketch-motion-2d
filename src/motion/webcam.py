@@ -16,6 +16,7 @@ class WebcamSource:
         self.preview = None
         self.preview_points = {}
         self.misses = 0
+        self.hips_visible = False
 
     def get(self, app, t, mouse, keys):
         frame, lm = self.tracker.read()
@@ -41,6 +42,7 @@ class WebcamSource:
             )
             for name in LANDMARKS.values()
         }
+        self.hips_visible = pts["hip_l"] is not None and pts["hip_r"] is not None
         if frame is None:
             return self.holder.update({}), self.rooter.last, set()
         angles, valid = landmarks_to_angles(pts, frame.shape[1], frame.shape[0])

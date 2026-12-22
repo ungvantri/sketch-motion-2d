@@ -31,3 +31,9 @@ Với lần kiểm tra thủ công, tạo thư mục dạng `YYYY-MM-DD/ten_chuc
 | Kết luận | Đạt, chưa đạt hoặc chưa đủ dữ liệu, kèm việc cần kiểm tra tiếp |
 
 Giữ dữ liệu webcam cá nhân ở `assets/private/`. Chỉ đưa hình ảnh phù hợp để chia sẻ và kết quả đã kiểm tra vào [báo cáo](../report/Report.md).
+
+## Đối chiếu hai mô hình ngày 22/12/2026
+
+[Xem cách đo và bảng trước, sau](../report/Report.md#kiem-tra-mo-hinh) · [Ảnh đối chiếu tám tình huống](2026-12-22/pose_models/khop.png) · [Khoảng cách theo từng khớp](2026-12-22/pose_models/sai_so.json).
+
+Chạy `python -m tools.experiments.pose_models --reference` để ghi lần đo mới vào `outputs/pose_models/`. Dữ liệu mẫu Google được tải vào bộ nhớ khi có `--reference`. Bỏ tùy chọn đó để kiểm tra ngoại tuyến. Cả hai cách đều không bật webcam.

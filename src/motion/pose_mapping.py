@@ -23,7 +23,7 @@ def landmarks_to_angles(points, frame_w, frame_h):
 
     Trả về (angles, valid_hands):
       angles      = {tên xương: góc tuyệt đối (độ)} chỉ cho xương có ĐỦ 2 đầu mút
-      valid_hands = tập {"r", "l"} chỉ tay có dữ liệu cổ tay hợp lệ
+      valid_hands = tập {"r", "l"} chỉ tay đủ dữ liệu vai, khuỷu và cổ tay
     Xương thiếu dữ liệu không có trong angles, nên nhân vật để nó đi theo xương cha
     thay vì giật về góc ảnh.
     """
@@ -52,7 +52,7 @@ def landmarks_to_angles(points, frame_w, frame_h):
             lean = angle_diff(bone_angle(dx, dy), -90)
             angles["torso"] = -90 + max(-LEAN_LIMIT, min(LEAN_LIMIT, lean))
 
-    valid = {s for s in ("r", "l") if f"forearm_{s}" in angles}
+    valid = {s for s in ("r", "l") if f"upper_arm_{s}" in angles and f"forearm_{s}" in angles}
     return angles, valid
 
 

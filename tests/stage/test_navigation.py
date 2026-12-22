@@ -86,6 +86,38 @@ def test_hover_drag_and_reset_returns_to_initial_suggestion(screen, monkeypatch)
     assert joint_editor.run_joint_screen(screen, p.drawing, p.mask, changed, estimate) == MOCHI_JOINTS
 
 
+def test_keyboard_prefers_flagged_joint_and_undo_restores_drag(screen, monkeypatch):
+    p = prepare_image(mochi())
+    estimate = JointEstimate(MOCHI_JOINTS, "Mochi", "Mẫu", ("wrist_l",))
+    events(
+        monkeypatch,
+        [click(309, 384), pg.event.Event(pg.MOUSEMOTION, pos=(325, 380), buttons=(1, 0, 0))],
+        [pg.event.Event(pg.MOUSEBUTTONUP, pos=(325, 380), button=1), key(pg.K_z)],
+        [pg.event.Event(pg.MOUSEMOTION, pos=(120, 400), buttons=(0, 0, 0)), key(pg.K_TAB)],
+        [pg.event.Event(pg.KEYDOWN, key=pg.K_LEFT, mod=pg.KMOD_SHIFT), key(pg.K_UP)],
+        [key(pg.K_z), key(pg.K_y), key(pg.K_RETURN)],
+    )
+    result = joint_editor.run_joint_screen(screen, p.drawing, p.mask, MOCHI_JOINTS.copy(), estimate)
+    assert result == {**MOCHI_JOINTS, "wrist_l": (49, 235)}
+
+
+def test_back_to_mask_preserves_manual_edits_on_remaining_pixels(screen, monkeypatch):
+    from src.character.project import open_character
+
+    project = open_character()
+    events(
+        monkeypatch,
+        [key(pg.K_TAB), key(pg.K_RIGHT), key(pg.K_BACKSPACE)],
+        [pg.event.Event(pg.MOUSEBUTTONDOWN, pos=(424, 288), button=3), key(pg.K_RETURN)],
+        [key(pg.K_RETURN)],
+    )
+    updated = edit_character(screen, project, mask_first=False)
+    assert updated.joints["hip"] == (201, 314) and not updated.prepared.mask[150, 200]
+    updated.prepared.mask[314, 201] = 0
+    updated.detect()
+    assert updated.joints["hip"] == MOCHI_JOINTS["hip"]
+
+
 def test_pause_background_and_edit_button(screen, monkeypatch):
     app = StageSession(mochi(), MOCHI_JOINTS)
     original = app.bg.copy()

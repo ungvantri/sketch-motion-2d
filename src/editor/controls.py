@@ -52,7 +52,7 @@ def history_buttons(ui, y):
 
 
 class History:
-    """Lưu ảnh trước mỗi nét cọ, giới hạn bộ nhớ ở 24 bước."""
+    """Giữ tối đa 24 trạng thái của ảnh hoặc bảng tọa độ khớp."""
 
     def __init__(self, array):
         self.array = array
@@ -70,7 +70,10 @@ class History:
         src, dest = (self.past, self.future) if action == "undo" else (self.future, self.past)
         if src:
             dest.append(self.array.copy())
-            self.array[:] = src.pop()
+            if isinstance(self.array, dict):
+                self.array.update(src.pop())
+            else:
+                self.array[:] = src.pop()
         return True
 
 

@@ -28,6 +28,11 @@ def test_missing_wrist_gives_no_forearm_and_no_valid_hand():
     assert "forearm_r" not in angles and "r" not in valid
 
 
+def test_missing_shoulder_does_not_score_with_last_known_upper_arm():
+    angles, valid = landmarks_to_angles(pts(shoulder_r=None), 640, 480)
+    assert "forearm_r" in angles and "r" not in valid
+
+
 def test_elbow_is_limited():
     # cẳng tay quay ngược 180 độ so với cánh tay trên -> bị chặn ở 150 độ
     angles, _ = landmarks_to_angles(pts(wrist_r=(0.60, 0.40 + 1e-9)), 640, 480)

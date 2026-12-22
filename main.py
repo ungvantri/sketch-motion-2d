@@ -12,11 +12,31 @@ from src.games.autoplayer import BotSource
 from src.motion.mouse import MouseSource
 from src.motion.presets import PresetSource, load_motion
 from src.motion.webcam import WebcamSource
-from src.paths import MOTIONS, PREVIEWS, WEBCAM_MODEL, prepare_local_dirs
+from src.paths import MOCHI_IMAGE, MOTIONS, PREVIEWS, WEBCAM_MODEL, prepare_local_dirs
 from src.stage.headless import run_headless
 from src.stage.session import MODES, SCENE, StageSession
 
 MOTION = MOTIONS / "wave_right_arm.json"
+
+
+def _check_models():
+    """Chạy suy luận ngoại tuyến qua đúng hai đường xử lý, không mở webcam."""
+    import numpy as np
+
+    from src.motion.webcam_tracking import PoseDetector
+
+    project = open_character(MOCHI_IMAGE, auto=True)
+    if project.estimate.method != "RTMPose":
+        raise ValueError(f"RTMPose-M chưa sẵn sàng. {project.estimate.note}")
+    print(f"RTMPose-M OK ({len(project.joints)} khớp trên Mochi)")
+    detector = PoseDetector(WEBCAM_MODEL)
+    try:
+        _, points = detector.detect(np.zeros((240, 320, 3), np.uint8))
+        if points:
+            raise ValueError("MediaPipe nhận nhầm người trên ảnh trống.")
+        print("MediaPipe Pose Landmarker Lite OK (ảnh trống, không mở webcam)")
+    finally:
+        detector.close()
 
 
 def _play_project(project, args):
@@ -35,11 +55,7 @@ def _play_project(project, args):
         return None
     motion = load_motion(MOTION) if MOTION.exists() else None
     sources = {"mouse": MouseSource(app), "preset": PresetSource(app, motion)}
-    webcam = (
-        partial(WebcamSource, app, WEBCAM_MODEL)
-        if WEBCAM_MODEL.is_file() or args.source == "webcam"
-        else None
-    )
+    webcam = partial(WebcamSource, app, WEBCAM_MODEL)
     from src.stage.playback import run_app
 
     action = run_app(
@@ -59,6 +75,7 @@ def main(argv=None):
     inputs = ap.add_mutually_exclusive_group()
     inputs.add_argument("--image", help="ảnh đầu vào hoặc tệp nhân vật .sketchmotion")
     inputs.add_argument("--sample", action="store_true", help="dùng Mochi, bỏ qua chỉnh sửa")
+    inputs.add_argument("--check-models", action="store_true", help="kiểm tra hai mô hình, không mở webcam")
     ap.add_argument("--photo", action="store_true", help="hiệu chỉnh ánh sáng và lọc trung vị")
     ap.add_argument("--source", default="mouse", choices=["mouse", "preset", "webcam"])
     ap.add_argument("--auto", type=int, metavar="KHUNG", help="chạy không cửa sổ N khung hình")
@@ -68,6 +85,12 @@ def main(argv=None):
     args = ap.parse_args(argv)
     if args.auto is not None and args.auto <= 0:
         ap.error("--auto cần số khung hình lớn hơn 0.")
+    if args.check_models:
+        try:
+            _check_models()
+        except (ImportError, OSError, ValueError, RuntimeError, cv2.error) as err:
+            ap.error(str(err))
+        return
     prepare_local_dirs()
     try:
         saved = args.image and args.image.lower().endswith(EXTENSION)
@@ -110,4 +133,7 @@ if __name__ == "__main__":
     # Khi chuyển hướng đầu ra, Windows có thể dùng bảng mã thiếu dấu tiếng Việt.
     if hasattr(sys.stdout, "reconfigure") and not sys.stdout.isatty():
         sys.stdout.reconfigure(encoding="utf-8")
-    main()
+    if len(sys.argv) == 2 and not sys.argv[1].startswith("-"):
+        main(["--image", sys.argv[1]])
+    else:
+        main()

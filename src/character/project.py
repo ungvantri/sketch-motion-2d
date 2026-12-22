@@ -22,11 +22,18 @@ class Project:
     source: str | None = None
 
     def detect(self):
+        # Sau khi sửa mặt nạ, giữ các điểm đã kéo nếu chúng vẫn nằm trên nhân vật.
+        edits = {}
+        if self.estimate is not None and self.joints is not None:
+            for name, (x, y) in self.joints.items():
+                if (x, y) != tuple(self.estimate.joints[name]) and self.prepared.mask[int(y), int(x)]:
+                    edits[name] = (x, y)
         if self.origin == "sample":
             self.estimate = JointEstimate(dict(MOCHI_JOINTS), "Mochi", "Khớp của nhân vật mẫu")
         else:
             self.estimate = estimate_joints(self.prepared.drawing, self.prepared.mask)
         self.joints = self.estimate.joints.copy()
+        self.joints.update(edits)
 
 
 def prepare_drawing(original, photo):

@@ -9,6 +9,7 @@ from src.editor.canvas import JointEditor, View
 from src.editor.controls import (
     BACK,
     ENTER,
+    History,
     ToHome,
     board,
     preview,
@@ -50,11 +51,14 @@ def joint_label(name):
     return JOINTS[bone] + (" phải" if suffix == "l" else " trái")
 
 
-def _skeleton(ui, editor, flagged):
+OFFSETS = {pg.K_LEFT: (-1, 0), pg.K_RIGHT: (1, 0), pg.K_UP: (0, -1), pg.K_DOWN: (0, 1)}
+
+
+def _skeleton(ui, editor, flagged, focus):
     s = ui.surface
     pts = {k: tuple(round(v) for v in editor.view.to_screen(*xy)) for k, xy in editor.joints.items()}
     hover = min(pts, key=lambda k: math.dist(pts[k], ui.pointer))
-    current = editor.selected or (hover if math.dist(pts[hover], ui.pointer) < 16 else None)
+    current = editor.selected or focus or (hover if math.dist(pts[hover], ui.pointer) < 16 else None)
     edges = [(a, b) for _, a, b, *_ in BONE_TABLE]
     edges += [(a, b + "_" + side) for a, b in (("neck", "shoulder"), ("hip", "hip")) for side in ("l", "r")]
     for color, thick in [(INK, 5), ("#79E2C0", 3)]:
@@ -66,7 +70,8 @@ def _skeleton(ui, editor, flagged):
         disk(s, x, y, radius, WHITE)
         disk(s, x, y, radius - 2, GOLD if name in flagged else ACCENT if name == current else INK)
     if current:
-        ui.cursor = pg.SYSTEM_CURSOR_SIZEALL
+        if not focus or editor.selected:
+            ui.cursor = pg.SYSTEM_CURSOR_SIZEALL
         x, y = pts[current]
         title = joint_label(current)
         w = font(15, 750).size(title)[0] + 26
@@ -86,21 +91,22 @@ def run_joint_screen(screen, drawing, mask, joints, estimate=None):
         STAGE.centery - round(drawing.shape[0] * scale) // 2,
     )
     editor = JointEditor(joints, view)
-    flagged = (
-        {k for k in estimate.uncertain if tuple(joints[k]) == tuple(estimate.joints[k])}
-        if estimate
-        else set()
-    )
+    history = History(editor.joints)
+    uncertain = estimate.uncertain if estimate else ()
+    order = list(dict.fromkeys([*uncertain, *joints]))
+    focus = None
+    dragging = False
     method = estimate.method if estimate else "Mặt nạ"
     visible = True
     while True:
+        flagged = [k for k in uncertain if editor.joints[k] == tuple(estimate.joints[k])]
         ui.start(2, True)
         s = ui.surface
         rect = board(ui, sprite, scale)
         if visible:
-            _skeleton(ui, editor, flagged)
+            _skeleton(ui, editor, flagged, focus)
         ui.sidebar("Khung xương", "Kéo từng điểm để chỉnh vị trí khớp.")
-        ui.status("Rê chuột lên một điểm để xem tên khớp.", "400 × 500 px")
+        ui.status("Tab chọn khớp  ·  Mũi tên để dịch  ·  Z / Y hoàn tác, làm lại", "400 × 500 px", "keys")
         label(s, "Nguồn gợi ý", 892, 239, 15, MUTED)
         label(s, method, 1156, 239, 16, INK, 750, "midright")
         label(
@@ -125,7 +131,7 @@ def run_joint_screen(screen, drawing, mask, joints, estimate=None):
             disk(s, 902, 430, 7, GOLD)
             label(s, "Cần kiểm tra", 924, 430, 16, INK, 750)
             label(s, len(flagged), 1156, 430, 16, INK, 750, "midright")
-            label(s, joint_label(min(flagged)) + ("…" if len(flagged) > 1 else ""), 924, 457, 14, MUTED)
+            label(s, joint_label(flagged[0]) + ("…" if len(flagged) > 1 else ""), 924, 457, 14, MUTED)
         ui.button(
             "hide",
             (892, 496, 264, 46),
@@ -139,6 +145,9 @@ def run_joint_screen(screen, drawing, mask, joints, estimate=None):
             [
                 ("Rê chuột", "Xem tên khớp"),
                 ("Kéo thả", "Đổi vị trí khớp"),
+                ("Tab", "Chọn khớp, ưu tiên các điểm cam"),
+                ("Mũi tên", "Dịch 1 px, giữ Shift để dịch 5 px"),
+                ("Z / Y", "Hoàn tác hoặc làm lại"),
                 ("H", "Ẩn hoặc hiện khung xương"),
                 ("R", "Trở về vị trí gợi ý"),
                 BACK,
@@ -155,19 +164,40 @@ def run_joint_screen(screen, drawing, mask, joints, estimate=None):
                 else:
                     return editor.result()
             elif key == pg.K_BACKSPACE or action == "back":
+                joints.update(editor.result())
                 return None
+            elif history.handle(action, key):
+                editor.release()
+                visible, dragging = True, False
+            elif key == pg.K_TAB:
+                offset = -1 if getattr(e, "mod", 0) & pg.KMOD_SHIFT else 1
+                index = order.index(focus) + offset if focus else (0 if offset > 0 else -1)
+                focus, visible = order[index % len(order)], True
+            elif visible and focus and key in OFFSETS:
+                x, y = editor.joints[focus]
+                dx, dy = OFFSETS[key]
+                step = 5 if getattr(e, "mod", 0) & pg.KMOD_SHIFT else 1
+                history.mark()
+                editor.joints[focus] = (
+                    max(0, min(drawing.shape[1] - 1, x + step * dx)),
+                    max(0, min(drawing.shape[0] - 1, y + step * dy)),
+                )
             elif key == pg.K_h or action == "hide":
                 visible = not visible
             elif key == pg.K_r or action == "reset":
-                editor = JointEditor(estimate.joints if estimate else joints, view)
-                flagged = set(estimate.uncertain) if estimate else set()
-                visible = True
+                history.mark()
+                editor.joints.update(JointEditor(estimate.joints if estimate else joints).result())
+                editor.release()
+                visible, focus, dragging = True, None, False
             elif visible and e.type == pg.MOUSEBUTTONDOWN and e.button == 1:
-                editor.press(*pos)
+                focus, dragging = editor.press(*pos), False
             elif visible and e.type == pg.MOUSEMOTION and e.buttons[0] and rect.collidepoint(pos):
+                if editor.selected and not dragging:
+                    history.mark()
+                    dragging = True
                 editor.drag(*pos)
-                if editor.selected is not None:
-                    flagged.discard(editor.selected)
+            elif e.type == pg.MOUSEMOTION and not e.buttons[0]:
+                focus = None
             elif e.type == pg.MOUSEBUTTONUP:
                 editor.release()
         clock.tick(45)

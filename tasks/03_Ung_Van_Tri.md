@@ -38,3 +38,7 @@ Trí phụ trách tách nhân vật thành các bộ phận và ghép lại sau 
 Các dấu tích phản ánh phần đã cài đặt và kiểm tra trên dữ liệu mẫu. [Mười mặt nạ và ảnh khớp trước, sau làm mềm](../docs/experiments/2026-12-22/motion_details/ket_qua.md) dùng mẫu áo trắng. [Kiểm thử điểm neo](../tests/rigging/test_joint_update.py) và [ghép ảnh](../tests/rendering/test_rest_pose.py) kiểm tra hai trạng thái của cây xương. [Bộ ghép](../src/rendering/compositor.py) đưa vùng alpha của từng cẳng tay sau khi xoay cho [trò đập chuột](../src/games/whack_a_mole.py). [KT07](../tests/games/test_whack_a_mole.py) bao gồm trường hợp mất nét ở đầu ngón và hai tay chạm đồng thời.
 
 Các lớp ở bước OpenCV dùng BGRA, ảnh bàn giao từ khâu chuẩn bị dùng RGBA. Hai bên `_l` và `_r` trong mã theo bên ảnh. Giao diện chuyển sang tên bên cơ thể khi hiển thị. Với ảnh phẳng, vùng áo vốn bị che chưa thể phục hồi đầy đủ như mẫu Mochi có sẵn nhiều lớp.
+
+## Đối chiếu ngày 22/12/2026
+
+Đã [đo tám tình huống](../docs/report/Report.md#bang-49), giữ nhánh mặt nạ ở mẫu áo trắng và sửa cách tìm vùng cổ trên hình đầu to. [Kiểm thử](../tests/rigging/test_image_pose.py) kiểm tra riêng khớp gối bị nhầm sang tay áo, chiều dài hai đoạn tay mất cân đối và tư thế hạ tay. Xem [ảnh gợi ý và điểm tham chiếu](../docs/experiments/2026-12-22/pose_models/khop.png).

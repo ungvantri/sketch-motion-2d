@@ -73,7 +73,7 @@ class JointEditor:
     """Kéo thả các khớp: bấm gần một khớp thì chọn nó, kéo chuột thì khớp đi theo."""
 
     def __init__(self, joints, view=None, pick_radius=14):
-        self.joints = {k: [float(v[0]), float(v[1])] for k, v in joints.items()}
+        self.joints = {k: (float(v[0]), float(v[1])) for k, v in joints.items()}
         self.view, self.pick_radius, self.selected = view or View(), pick_radius, None
 
     def press(self, sx, sy):
@@ -89,10 +89,10 @@ class JointEditor:
 
     def drag(self, sx, sy):
         if self.selected:
-            self.joints[self.selected] = list(self.view.to_image(sx, sy))
+            self.joints[self.selected] = self.view.to_image(sx, sy)
 
     def release(self):
         self.selected = None
 
     def result(self):
-        return {k: (v[0], v[1]) for k, v in self.joints.items()}
+        return self.joints.copy()

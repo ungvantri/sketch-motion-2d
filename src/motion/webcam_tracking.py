@@ -1,7 +1,11 @@
 """Theo dõi điểm mốc cơ thể: làm mượt, xử lý điểm mất và đọc webcam bằng MediaPipe."""
 
-import os
 import time
+
+import cv2
+
+from src.model_files import read_model
+from src.paths import WEBCAM_MODEL
 
 # id điểm mốc của MediaPipe Pose -> tên khớp của nhân vật.
 # Ảnh webcam được LẬT GƯƠNG: tay phải của người dùng hiện ở bên phải màn hình,
@@ -60,61 +64,64 @@ class Smoother:
         return self.state[name]
 
 
-class PoseTracker:
-    """Đọc webcam và lấy điểm mốc bằng MediaPipe PoseLandmarker (API mới, "Tasks").
+class PoseDetector:
+    """Nhận ảnh BGR và trả ảnh lật gương cùng mốc chuẩn hóa. Không mở thiết bị."""
 
-    CẦN: webcam, thư viện mediapipe, và tệp mô hình pose_landmarker_lite.task tải
-    bằng python -m tools.download_models, đặt ở assets/models/. Khi thiếu một trong ba, __init__ báo lỗi rõ ràng
-    để chương trình tự quay về chế độ chuột / động tác mẫu.
-    """
-
-    def __init__(self, model_path, camera_index=0):
-        if not os.path.isfile(model_path):
-            raise FileNotFoundError(
-                f"Chưa có mô hình tư thế: {model_path}\nChạy python -m tools.download_models"
-            )
-        import cv2
+    def __init__(self, model_path):
+        data = read_model(model_path, WEBCAM_MODEL.name)
         import mediapipe as mp
         from mediapipe.tasks.python import BaseOptions, vision
 
-        self.cv2, self.mp = cv2, mp
+        self.mp = mp
         options = vision.PoseLandmarkerOptions(
-            base_options=BaseOptions(model_asset_path=str(model_path)),
+            base_options=BaseOptions(model_asset_buffer=data),
             running_mode=vision.RunningMode.VIDEO,
             num_poses=1,
         )
         self.landmarker = vision.PoseLandmarker.create_from_options(options)
-        try:
-            self.cap = cv2.VideoCapture(camera_index)
-        except Exception:
-            self.landmarker.close()
-            raise
-        if not self.cap.isOpened():
-            self.close()
-            raise RuntimeError("Không mở được webcam.")
         self.t_ms = 0
 
-    def read(self):
-        """Trả về (khung hình đã lật gương, {tên: ((u, v), độ tin cậy)}).
-
-        Không có người trong khung -> dict rỗng. u, v chuẩn hóa trong [0, 1],
-        u đã lật gương (1 - u) để khớp với ảnh hiển thị.
-        """
-        ok, frame = self.cap.read()
-        if not ok:
-            return None, {}
-        rgb = self.cv2.cvtColor(frame, self.cv2.COLOR_BGR2RGB)
+    def detect(self, frame):
+        """Cả độ hiện diện lẫn khả năng nhìn thấy đều phải đủ để dùng khớp."""
+        rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
         image = self.mp.Image(image_format=self.mp.ImageFormat.SRGB, data=rgb)
         self.t_ms = max(self.t_ms + 1, time.monotonic_ns() // 1_000_000)
         result = self.landmarker.detect_for_video(image, self.t_ms)
         points = {}
         if result.pose_landmarks:
-            lm = result.pose_landmarks[0]
+            landmarks = result.pose_landmarks[0]
             for i, name in PREVIEW_LANDMARKS.items():
-                vis = lm[i].visibility if lm[i].visibility is not None else 1.0
-                points[name] = ((1.0 - lm[i].x, lm[i].y), vis)
-        return self.cv2.flip(frame, 1), points
+                point = landmarks[i]
+                confidence = min(v if v is not None else 1.0 for v in (point.visibility, point.presence))
+                points[name] = ((1.0 - point.x, point.y), confidence)
+        return cv2.flip(frame, 1), points
 
     def close(self):
-        self.cap.release()
         self.landmarker.close()
+
+
+class PoseTracker:
+    """Chỉ mở camera sau khi đã kiểm tra và nạp mô hình thành công."""
+
+    def __init__(self, model_path, camera_index=0):
+        self.detector = PoseDetector(model_path)
+        try:
+            self.cap = cv2.VideoCapture(camera_index)
+        except Exception:
+            self.detector.close()
+            raise
+        if not self.cap.isOpened():
+            self.close()
+            raise RuntimeError("Không mở được webcam.")
+
+    def read(self):
+        ok, frame = self.cap.read()
+        if not ok or frame is None or not frame.size:
+            return None, {}
+        return self.detector.detect(frame)
+
+    def close(self):
+        try:
+            self.cap.release()
+        finally:
+            self.detector.close()
