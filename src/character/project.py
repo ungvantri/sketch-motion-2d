@@ -1,13 +1,13 @@
 """Chuẩn bị nhân vật và giữ các chỉnh sửa khi chuyển giữa trình sửa và sân khấu."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import numpy as np
 
 from src.character.image_io import load_image
 from src.character.mochi import MOCHI_JOINTS, mochi
 from src.character.preparation import PreparedImage, prepare_image
-from src.rendering.scenery import DEFAULT_SCENE
+from src.rendering.scenery import DEFAULT_SCENE, CustomBackground
 from src.rigging.image_pose import JointEstimate, estimate_joints
 
 
@@ -17,9 +17,10 @@ class Project:
     origin: str
     estimate: JointEstimate | None = None
     joints: dict | None = None
-    scene: str = DEFAULT_SCENE
+    scene: str | CustomBackground = DEFAULT_SCENE
     mode: str | None = None
     source: str | None = None
+    backgrounds: list[CustomBackground] = field(default_factory=list)
 
     def detect(self):
         # Sau khi sửa mặt nạ, giữ các điểm đã kéo nếu chúng vẫn nằm trên nhân vật.

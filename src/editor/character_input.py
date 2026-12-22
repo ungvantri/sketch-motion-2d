@@ -20,8 +20,8 @@ from src.editor.controls import (
     history_buttons,
     sheet,
 )
-from src.paths import SAVED_CHARACTERS
 from src.ui.display import bgr_to_surface
+from src.ui.file_dialog import select_path as _select_path
 from src.ui.studio import (
     ACCENT,
     INK,
@@ -63,27 +63,6 @@ OPEN_HINTS = [
     ("Kéo thả", "Thả tệp ảnh vào cửa sổ"),
     ("Esc", "Thoát SketchMotion"),
 ]
-
-
-def _select_path(saved=False):
-    from tkinter import TclError, Tk, filedialog
-
-    try:
-        window = Tk()
-        window.withdraw()
-        try:
-            return filedialog.askopenfilename(
-                parent=window,
-                title="Mở nhân vật" if saved else "Chọn hình vẽ",
-                initialdir=str(SAVED_CHARACTERS) if saved and SAVED_CHARACTERS.is_dir() else None,
-                filetypes=[("Nhân vật", "*.sketchmotion")]
-                if saved
-                else [("Ảnh", "*.png *.jpg *.jpeg *.bmp *.webp"), ("Tất cả", "*.*")],
-            )
-        finally:
-            window.destroy()
-    except TclError as err:
-        raise OSError("Không mở được hộp chọn ảnh.") from err
 
 
 def _open(ui, event, saved=False):

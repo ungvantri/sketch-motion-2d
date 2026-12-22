@@ -11,6 +11,7 @@ import pygame as pg
 import pytest
 
 import main
+from src.character.image_io import save_image
 from src.character.mochi import MOCHI_JOINTS, mochi
 from src.character.preparation import prepare_image
 from src.editor import character_input, controls, joint_editor, mask_editor
@@ -125,6 +126,60 @@ def test_pause_background_and_edit_button(screen, monkeypatch):
     result = run_app(app, {"mouse": MouseSource(app), "preset": PresetSource(app)})
     assert app.mode == "whack" and result == "edit"
     assert app.frame_no == 2 and app.scene == "sunset" and not np.array_equal(original, app.bg)
+
+
+def test_import_background_switch_and_save_after_edit(screen, monkeypatch, tmp_path):
+    from src.character import storage
+    from src.character.project import open_character
+
+    project = open_character()
+    monkeypatch.setattr(storage, "SAVED_CHARACTERS", tmp_path)
+    first, second = tmp_path / "biển.png", tmp_path / "rừng.png"
+    save_image(first, np.full((12, 16, 3), (40, 70, 91), np.uint8))
+    save_image(second, np.full((16, 12, 3), (61, 125, 37), np.uint8))
+    monkeypatch.setattr("src.stage.background_picker.select_path", lambda **kw: str(first))
+    args = SimpleNamespace(export=None, auto=None, source="mouse", mode="obstacle")
+    drop = pg.event.Event(pg.DROPFILE, file=str(second))
+    events(monkeypatch, [click(1090, 519)], [drop], [drop], [key(pg.K_BACKSPACE)])
+    assert main._play_project(project, args) == "edit"
+    assert len(project.backgrounds) == 2
+    assert project.scene == project.backgrounds[1]
+    assert project.mode == "obstacle"
+    events(monkeypatch, [key(pg.K_RETURN)])
+    project = edit_character(screen, project, mask_first=False)
+    events(
+        monkeypatch,
+        [click(902, 578)],  # xem lại các phông trước đó
+        [click(946, 578)],  # hoàng hôn
+        [click(1092, 578)],  # ảnh biển
+        [click(1019, 669)],
+        [key(pg.K_HOME)],
+    )
+    assert main._play_project(project, args) == "home"
+    restored = storage.load_character(next(tmp_path.glob("*.sketchmotion")))
+    assert np.all(restored.scene.bgr == (40, 70, 91))
+
+
+def test_background_shortcut_cancel_and_bad_drop_keep_previous_scene(screen, monkeypatch, tmp_path):
+    path = tmp_path / "tường.png"
+    save_image(path, np.full((18, 24, 3), (72, 42, 154), np.uint8))
+    broken = tmp_path / "lỗi.jpg"
+    broken.write_bytes(b"")
+    picks = iter([str(path), ""])
+    monkeypatch.setattr("src.stage.background_picker.select_path", lambda **kw: next(picks))
+    app = StageSession(mochi(), MOCHI_JOINTS)
+    app.set_mode("whack")
+    game = app.game
+    events(
+        monkeypatch,
+        [key(pg.K_b)],
+        [key(pg.K_b)],
+        [pg.event.Event(pg.DROPFILE, file=str(broken))],
+        [key(pg.K_HOME)],
+    )
+    run_app(app, {"mouse": MouseSource(app)})
+    assert np.all(app.bg == (72, 42, 154))
+    assert app.game is game and app.frame_no == 3
 
 
 def test_no_glove_left_behind_when_lowering_arms():
@@ -317,7 +372,7 @@ def test_save_from_stage_and_reopen_from_home(screen, monkeypatch, tmp_path):
     events(
         monkeypatch,
         [pg.event.Event(pg.KEYDOWN, key=pg.K_s, mod=pg.KMOD_CTRL)],
-        [click(1090, 519)],
+        [click(1019, 669)],
         [key(pg.K_HOME)],
     )
     args = SimpleNamespace(export=None, auto=None, source="mouse", mode="preview")

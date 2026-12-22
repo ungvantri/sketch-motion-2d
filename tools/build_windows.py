@@ -79,6 +79,7 @@ def main():
             "M để dùng mẫu, O để mở hình, P để mở ảnh chụp giấy.\n"
             "Enter để đi tiếp, Backspace để sửa, Home để về đầu. F1 xem phím tắt.\n"
             "Tab để đổi nguồn trên sân khấu. Chỉ chọn Webcam khi bạn muốn mở camera.\n"
+            "B hoặc Thêm ảnh để chọn phông nền. Bạn cũng có thể thả ảnh vào sân khấu.\n"
             "Ctrl+S lưu vào outputs/characters. Nhấn L ở trang chủ để mở lại nhân vật.\n",
             encoding="utf-8-sig",
         )

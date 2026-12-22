@@ -64,6 +64,7 @@ def _play_project(project, args):
         first=project.source or args.source,
         webcam_factory=webcam,
         save=partial(save_character, project),
+        backgrounds=project.backgrounds,
     )
     if action == "edit":
         project.scene, project.mode, project.source = app.scene, app.mode, app.source
@@ -130,8 +131,8 @@ def main(argv=None):
 
 
 if __name__ == "__main__":
-    # Khi chuyển hướng đầu ra, Windows có thể dùng bảng mã thiếu dấu tiếng Việt.
-    if hasattr(sys.stdout, "reconfigure") and not sys.stdout.isatty():
+    # NUL trên Windows cũng trả về isatty() = True nhưng có thể dùng bảng mã cp1252.
+    if hasattr(sys.stdout, "reconfigure") and (sys.platform == "win32" or not sys.stdout.isatty()):
         sys.stdout.reconfigure(encoding="utf-8")
     if len(sys.argv) == 2 and not sys.argv[1].startswith("-"):
         main(["--image", sys.argv[1]])

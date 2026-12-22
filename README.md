@@ -78,6 +78,14 @@ Dùng `Enter` để sang bước tiếp theo, `Backspace` để quay lại, `F1`
 
 [Vùng vẽ](docs/experiments/2026-12-20/editor_and_webcam/drawing.png) · [Tách nền](docs/experiments/2026-12-20/editor_and_webcam/mask.png) · [Sửa khớp](docs/experiments/2026-12-20/editor_and_webcam/skeleton.png) · [Sân khấu](docs/experiments/2026-12-20/editor_and_webcam/stage.png)
 
+## Thêm ảnh làm phông nền
+
+1. Ở **Sân khấu**, chọn [**Phông nền → Thêm ảnh**](docs/experiments/2026-12-22/character_editor/stage.png), nhấn `B` hoặc kéo ảnh PNG, JPG, WebP, BMP vào cửa sổ.
+2. Ảnh vừa thêm được chọn ngay. Bấm ảnh thu nhỏ để đổi phông. Nếu có nhiều ảnh, dùng hai mũi tên để xem tiếp. Bạn có thể quay lại **Sửa khớp** rồi trở về sân khấu mà vẫn giữ các phông đã thêm.
+3. Nhấn `Ctrl+S` để lưu **phông đang chọn** cùng nhân vật. Khi về trang chủ, những phông khác trong phiên sẽ được bỏ khỏi danh sách. Tệp ảnh của bạn vẫn nguyên vẹn.
+
+Ảnh tỉ lệ 4∶3, chẳng hạn 1600 × 1200 px, sẽ hiện trọn vẹn. Ứng dụng cắt giữa ảnh khác tỉ lệ rồi đưa về 800 × 600 px. Phần trong suốt được đặt trên nền trắng.
+
 ## Lưu và mở lại nhân vật
 
 [Xem vị trí nút mở và lưu](docs/experiments/2026-12-22/character_editor/ket_qua.md)
@@ -86,7 +94,7 @@ Dùng `Enter` để sang bước tiếp theo, `Backspace` để quay lại, `F1`
 2. Bấm `Home` rồi chọn **Mở nhân vật đã lưu** hoặc nhấn `L`. Bạn cũng có thể thả tệp vào màn hình chọn ảnh, hoặc mở bằng `python main.py --image "duong-dan.sketchmotion"`.
 3. Kiểm tra khớp đã chỉnh và nhấn `Enter` để tiếp tục. `Backspace` quay lại sửa mặt nạ.
 
-Tệp này chứa ảnh gốc, mặt nạ, khớp gợi ý, khớp đã chỉnh và phông nền. Điểm của lượt trước và video webcam không được lưu. Ảnh cá nhân nằm trong tệp, vì vậy hãy kiểm tra trước khi chia sẻ. Git bỏ qua tệp này.
+Tệp này chứa ảnh gốc, mặt nạ, khớp gợi ý, khớp đã chỉnh và phông nền. Nếu dùng phông riêng, tệp lưu cả phần ảnh đang hiện trên sân khấu nên vẫn mở được khi chuyển máy. Điểm của lượt trước và video webcam không được lưu. Hãy kiểm tra cả ảnh nhân vật và phông riêng trước khi chia sẻ. Git bỏ qua tệp này.
 
 ## Nhận khớp trên máy
 

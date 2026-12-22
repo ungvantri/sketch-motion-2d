@@ -8,6 +8,7 @@ import pytest
 from src.character.project import open_character
 from src.character.storage import load_character, save_character
 from src.paths import DRAWINGS
+from src.rendering.scenery import load_background
 
 
 def test_round_trip_mask_and_edited_joints(tmp_path):
@@ -33,6 +34,33 @@ def test_photo_survives_save_and_reopen(tmp_path):
     assert restored.prepared.photo
     assert np.array_equal(restored.prepared.rgba, project.prepared.rgba)
     assert not list(tmp_path.glob("*.tmp"))
+
+
+def test_saved_background_is_portable_and_only_selected_image_is_kept(tmp_path):
+    source = tmp_path / "phông riêng.jpg"
+    source.write_bytes((DRAWINGS / "sample_paper_photo.jpg").read_bytes())
+    project = open_character()
+    scene = load_background(source)
+    project.backgrounds.append(scene)
+    path = save_character(project, scene, tmp_path)
+    source.unlink()
+    saved = path.read_text(encoding="utf8")
+    assert source.name not in saved
+    assert np.array_equal(load_character(path).scene.bgr, scene.bgr)
+    default = save_character(project, "valley", tmp_path)
+    assert "background" not in json.loads(default.read_text(encoding="utf8"))
+
+
+@pytest.mark.parametrize("bad", [None, "broken", "original"])
+def test_custom_background_requires_valid_stage_sized_png(tmp_path, bad):
+    path = save_character(open_character(), "valley", tmp_path)
+    data = json.loads(path.read_text(encoding="utf8"))
+    data["scene"] = "custom"
+    if bad:
+        data["background"] = data.get(bad, bad)
+    path.write_text(json.dumps(data), encoding="utf8")
+    with pytest.raises(ValueError, match="Tệp nhân vật"):
+        load_character(path)
 
 
 @pytest.mark.parametrize("field", ["joints", "original", "mask", "format", "scene"])

@@ -29,6 +29,7 @@ Muốn biết **vì sao cánh tay chuyển động**, hãy theo hai luồng riê
 | 21/12 | `9f2a4cd` | Phân biệt nhân vật, trình sửa, xương, chuyển động, dựng hình, sân khấu và trò chơi trong một cây `src/`. |
 | 22/12 | `bf01928`, `ec3c46d` | Lưu nhân vật, điều khiển chân, xét điểm theo bàn tay và sửa đầu ra tiếng Việt trên Windows. |
 | 22/12 | Bản kiểm tra mô hình và đóng gói | Kiểm tra tệp khi nạp, sửa nhận diện dáng đầu to, giữ khớp đã chỉnh, chặn tính điểm khi mất mốc và thử bản chạy ngoại tuyến. |
+| 22/12 | Phông nền cá nhân | Thêm ảnh ở sân khấu, giữ danh sách khi sửa khớp, nhúng phông đang chọn vào nhân vật và kiểm tra xuất ảnh khi ẩn cửa sổ dòng lệnh. |
 
 ### Thứ tự dựng lại từng chức năng
 
@@ -67,7 +68,8 @@ Muốn biết **vì sao cánh tay chuyển động**, hãy theo hai luồng riê
 
 | Tệp | Nơi đọc | Nội dung và tác dụng |
 | --- | --- | --- |
-| Ảnh do người dùng chọn | [character_input._select_path() và _open()](../../src/editor/character_input.py) hoặc `open_character(path)` | Tk trả đường dẫn. Khi thả, PyGame trả `event.file`. Trình đọc kiểm tra dữ liệu thực. Có thể tiếp tục bằng kéo thả nếu thiếu Tk. |
+| Ảnh do người dùng chọn | [ui/file_dialog.py](../../src/ui/file_dialog.py) mở hộp chọn tệp Tk. [character_input._open()](../../src/editor/character_input.py) nhận ảnh nhân vật. | Khi thả, PyGame trả `event.file`. Trình đọc kiểm tra dữ liệu thực. Có thể tiếp tục bằng kéo thả nếu thiếu Tk. |
+| Ảnh làm phông nền | [stage/background_picker.py](../../src/stage/background_picker.py) nhận nút Thêm ảnh, phím B hoặc ảnh kéo thả rồi gọi [load_background()](../../src/rendering/scenery.py). | Giữ từng ảnh BGR đã cắt trong `Project.backgrounds` khi sửa khớp. Dùng lại ảnh đã thêm nếu các điểm ảnh trùng nhau. Chỉ lưu phông đang chọn. |
 | [characters/mochi.png](../../assets/characters/mochi.png) | [mochi()](../../src/character/mochi.py) | Hình toàn thân 400 × 500 có alpha. `MOCHI_JOINTS` trong cùng tệp Python chứa 15 vị trí ban đầu. |
 | [characters/mochi_layers.png](../../assets/characters/mochi_layers.png) | [mochi_parts()](../../src/character/mochi.py) | Mười ô 400 × 500 nằm ngang theo `DRAW_ORDER`. Mỗi ô có màu và alpha riêng. Đọc được phần áo vốn bị tay che trên hình ghép. |
 | [motions/wave_right_arm.json](../../assets/motions/wave_right_arm.json) | [load_motion() và motion_at()](../../src/motion/presets.py) | `fps` và `frames` gồm 30 bộ góc. Lấy phần tử `int(t × fps) % số_khung` trong đoạn phát JSON ở sân khấu. |
@@ -224,7 +226,7 @@ playback._play
 | [rendering/affine.py](../../src/rendering/affine.py) | `part_matrix` đưa điểm neo cục bộ về khớp đích. `warp_part_roi` chiếu bốn góc, giới hạn vùng cần xử lý trong sân khấu và đổi gốc ma trận về vùng nhỏ. `warp_part` nội suy song tuyến tính trên màu đã nhân alpha. |
 | [rendering/interpolation.py](../../src/rendering/interpolation.py) | `bilinear_sample` và `warp_inverse` trình bày phép nội suy và ánh xạ ngược bằng NumPy để đối chiếu. Luồng tương tác sử dụng OpenCV `warpAffine`. |
 | [rendering/compositor.py](../../src/rendering/compositor.py) | `DRAW_ORDER` ghép lần lượt cẳng chân, đùi, thân, đầu, cánh tay trên, cẳng tay. Trong từng cặp dùng trái ảnh rồi phải ảnh. `alpha_over` trộn màu. Mảng alpha toàn thân được giữ riêng trước khi thêm hình trò chơi. |
-| [rendering/scenery.py](../../src/rendering/scenery.py) | Nạp nền và hình trò chơi có bộ nhớ đệm, cắt sát biên kể cả khi vật mới xuất hiện từ phía trên. |
+| [rendering/scenery.py](../../src/rendering/scenery.py) | `load_background` cắt giữa theo tỉ lệ 4∶3, ghép vùng trong suốt lên trắng trước khi nội suy rồi tạo `CustomBackground`. `backdrop` lấy mảng BGR 800 × 600 của phông riêng hoặc nền có sẵn. Bộ nhớ đệm dùng chung chỉ giữ tài nguyên có sẵn. |
 | [stage/session.py](../../src/stage/session.py) | `set_mode` tạo lượt mới. `step` giữ `joints`, `last_alpha`, `last_box`, trả ảnh BGR 600 × 800 × 3 cùng chuỗi trạng thái. Khi mất hông trong lượt né, vẫn dựng ảnh nhưng giữ nguyên bước trò chơi. |
 | [ui/display.py](../../src/ui/display.py) | `bgr_to_surface` chuyển BGR sang RGB rồi tạo PyGame Surface. `show` vẽ ảnh và điểm. `close_display` xóa bộ nhớ đệm, gọi `pg.quit()`. |
 | [ui/studio.py](../../src/ui/studio.py) | Khung thiết kế 1200 × 768. `STAGE` có góc (24, 100), kích thước 800 × 600. `viewport` giữ tỷ lệ. `zone` đăng ký vùng nhấn, `events` trả thao tác, `finish` vẽ thông báo, trợ giúp và lật bộ đệm hiển thị. |
@@ -248,7 +250,8 @@ Các ngưỡng trên là cấu hình thử. Nhóm cần thống nhất lại n�
 | Trường | Nội dung và bên sử dụng |
 | --- | --- |
 | `format` | `SketchMotion/1`. `load_character` kiểm tra phiên bản trước khi giải mã. |
-| `scene`, `origin`, `photo` | Phông, nguồn vẽ/tệp/mẫu và cờ xử lý ánh sáng. Dùng khi dựng lại `Project`. |
+| `scene`, `origin`, `photo` | Phông (`valley`, `sunset`, `galaxy` hoặc `custom`), nguồn vẽ/tệp/mẫu và cờ xử lý ánh sáng. Dùng khi dựng lại `Project`. |
+| `background` | Chỉ ghi khi `scene` là `custom`. Phông được nhúng dưới dạng PNG Base64 ba kênh, 800 × 600 px. Bộ đọc kiểm tra kích thước và số kênh, không đọc đường dẫn bên ngoài. Bản cũ của ứng dụng chỉ đọc được các tệp dùng phông có sẵn. |
 | `original`, `mask` | PNG mã hóa Base64. Ảnh nguồn ở kích thước đã giải mã, mặt nạ nhị phân ở 400 × 500. Tệp có thể chứa ảnh riêng tư. |
 | `suggested`, `joints` | Hai bảng tọa độ 15 khớp. `R` trả về gợi ý. Xác nhận dùng tọa độ đã chỉnh. |
 | `uncertain` | Tên các điểm cần kiểm tra khi chưa được người dùng di chuyển. |

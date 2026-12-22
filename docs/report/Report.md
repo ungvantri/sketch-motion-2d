@@ -924,7 +924,11 @@ Dùng Tab để đối chiếu ảnh gốc và mặt nạ. Chuột trái dùng c
 
 Trên sân khấu, phím 1, 2, 3 lần lượt mở xem thử, đập chuột và né vật cản. Tab chuyển nguồn điều khiển. Khi chọn Webcam, ảnh lật gương và khung xương xuất hiện ở góc trên bên phải, ngoài vùng trò chơi. Các mốc trên ảnh lấy từ cùng khung hình trước khi làm mượt. Những điểm có độ tin cậy dưới 0,5 hoặc nằm ngoài khung được bỏ qua cùng đoạn xương liên quan. Khi dùng chuột, phím mũi tên trái và phải di chuyển nhân vật. Có ba phông nền gồm thung lũng ban ngày, hoàng hôn và đêm trăng. Phím cách tạm dừng, Backspace quay lại chỉnh khớp, F1 mở trợ giúp. Nút **Trang chủ** trên thanh trên cùng hoặc phím Home đưa người dùng về màn hình chọn nhân vật. Khi tạm dừng, người dùng có thể chọn **Trang chủ** hoặc **Tiếp tục** ngay trong hộp thoại. Xem [hướng dẫn xuất dữ liệu](../../README.md) và [ảnh các bước](../experiments/2026-12-20/editor_and_webcam/ket_qua.md).
 
-Ở sân khấu, nhấn **Ctrl+S** để lưu một bản `.sketchmotion` trong `outputs/characters/`. Phím **L** trên màn hình đầu cho phép mở lại ảnh gốc, mặt nạ, khớp và phông nền. Không lưu video hoặc tự khởi động lại webcam. [Minh chứng giao diện và cách kiểm tra](../experiments/2026-12-22/character_editor/ket_qua.md).
+**Thêm phông riêng.** Ngoài ba phông có sẵn, người dùng có thể bấm [**Thêm ảnh**](../experiments/2026-12-22/character_editor/stage.png), nhấn **B** hoặc thả ảnh PNG, JPG, BMP hay WebP vào cửa sổ sân khấu. Ảnh thu nhỏ cho phép đổi phông trong lúc xem và chơi. Khi người dùng trở lại chỉnh khớp, danh sách phông của nhân vật vẫn được giữ trong bộ nhớ.
+
+Với ảnh rộng `w` và cao `h`, [hàm đọc phông](../../src/rendering/scenery.py) lấy vùng chữ nhật giữa ảnh, rộng tối đa `min(w, 4h/3)` và cao tối đa `min(h, 3w/4)`, làm tròn theo pixel. Cách cắt này giữ tỉ lệ nhân vật và đồ vật trong phông, nhưng có thể mất chi tiết ở hai mép ảnh. Chương trình ghép vùng có alpha lên màu trắng rồi dùng nội suy theo diện tích khi thu nhỏ hoặc song tuyến tính khi phóng to. Kết quả là ảnh BGR `uint8` kích thước 800 × 600 px. Mặt nạ tính điểm chỉ lấy từ các bộ phận nhân vật.
+
+Ở sân khấu, nhấn **Ctrl+S** để lưu một bản `.sketchmotion` trong `outputs/characters/`. Phím **L** trên màn hình đầu cho phép mở lại ảnh gốc, mặt nạ, khớp và phông nền. Với phông riêng, chỉ ảnh đang dùng sau khi cắt được nhúng vào tệp. Việc di chuyển ảnh nguồn không ảnh hưởng đến phông đã lưu. Không lưu video hoặc tự khởi động lại webcam. [Minh chứng giao diện và cách kiểm tra](../experiments/2026-12-22/character_editor/ket_qua.md#phong-rieng).
 
 Khi sửa khớp, Tab chọn lần lượt với các mốc cảnh báo xếp trước. Mũi tên dịch 1 px. Giữ Shift để dịch 5 px. Z và Y hoàn tác hoặc làm lại một lần kéo, dịch hoặc đặt lại. Quay lại mặt nạ giữ những điểm đã chỉnh vẫn nằm trong vùng nhân vật. Khi chọn lại sân khấu, ứng dụng cắt lại các lớp theo dữ liệu đã xác nhận.
 
@@ -969,7 +973,7 @@ Dữ liệu nhân vật lưu bằng JSON UTF-8 phiên bản `SketchMotion/1`. �
 | CN07 | Đạt | KT07 và chạy tích hợp (mục 4.2.7). |
 | CN08 | Đạt | KT08 và chạy tích hợp (mục 4.2.7). |
 
-Cả 133 kiểm thử tự động ngày 22/12/2026 đều đạt trên máy có đủ mô hình (`python -m pytest tests -q`). Các hạn chế chính còn lại là chưa kiểm chứng với webcam và hình vẽ tay thật, như đã nêu ở mục 4.2.8.
+Cả 146 kiểm thử tự động ngày 22/12/2026 đều đạt trên máy có đủ mô hình (`python -m pytest tests -q`), gồm các trường hợp thêm, đổi và lưu phông riêng. Các hạn chế chính còn lại là chưa kiểm chứng với webcam và hình vẽ tay thật, như đã nêu ở mục 4.2.8.
 
 <a id="ban-giao"></a>
 
@@ -982,7 +986,7 @@ Cả 133 kiểm thử tự động ngày 22/12/2026 đều đạt trên máy có
 | `python -m tools.download_models` | Gói đúng phiên bản và mã băm | Hai tệp tại máy trùng từng byte với bản tải lại. |
 | `python main.py --check-models` | Khởi tạo riêng từng mô hình, không yêu cầu thiết bị | 15 khớp trên ảnh Mochi và không phát hiện người trên ảnh đen. |
 | `python -m tools.experiments.pose_models --reference` | Tám ảnh nhân vật và ảnh người công khai | [Ảnh đối chiếu](../experiments/2026-12-22/pose_models/khop.png), [số đo](../experiments/2026-12-22/pose_models/sai_so.json). Chỉ tùy chọn `--reference` cần mạng để lấy mẫu Google. |
-| `python -m pytest -q` | Ca tính toán, giao diện giả lập và kiểm tra mô hình có điều kiện | 133 đạt với trọng số. Bản sao không có trọng số đạt 130 ca, bỏ qua 2 ca RTMPose và 1 ca MediaPipe. |
+| `python -m pytest -q` | Ca tính toán, giao diện giả lập và kiểm tra mô hình có điều kiện | 146 đạt với trọng số. Bản sao không có trọng số đạt 143 ca, bỏ qua 2 ca RTMPose và 1 ca MediaPipe. |
 | `python -m tools.build_windows` | Đóng gói từ môi trường riêng có PyInstaller 6.22.3 | EXE kiểm tra được cả hai mô hình, xuất khung thử ở cả ba chế độ. Đã thử giải nén vào đường dẫn tiếng Việt, xuất dữ liệu và khởi động sân khấu với SDL giả lập. |
 
 Bản chạy Windows được thử với Python 3.12.10, NumPy 2.5.5, OpenCV contrib 5.1.0.95, PyGame 2.6.1, ONNX Runtime 1.32.0 và MediaPipe 1.5.0 trong môi trường đóng gói. Có thể dựng lại theo [hướng dẫn từng bước](huong_dan_ma_nguon.md#dong-goi). Thư viện dựng lại đồ họa `resvg-py` và trình đóng gói PyInstaller chỉ cần cho phần công cụ tương ứng.

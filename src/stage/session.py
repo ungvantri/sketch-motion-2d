@@ -8,11 +8,17 @@ from src.character.mochi import mochi_parts
 from src.games.obstacle_course import ObstacleCourse
 from src.games.whack_a_mole import WhackAMole
 from src.rendering.compositor import character_bbox, render_character
-from src.rendering.scenery import DEFAULT_SCENE, backdrop, draw_mole, draw_obstacles
+from src.rendering.scenery import (
+    DEFAULT_SCENE,
+    STAGE_SIZE,
+    backdrop,
+    draw_mole,
+    draw_obstacles,
+)
 from src.rigging.body_parts import cut_parts
 from src.rigging.skeleton import Skeleton
 
-SCENE = (800, 600)
+SCENE = STAGE_SIZE
 MODES = ("preview", "whack", "obstacle")
 MODE_NAMES = {"preview": "Xem thử", "whack": "Đập chuột", "obstacle": "Vượt chướng ngại vật"}
 
@@ -52,8 +58,8 @@ class StageSession:
         return next(b["length"] for b in self.skel.bones if b["name"] == name)
 
     def set_scene(self, scene):
-        self.scene = scene
         self.bg = backdrop(scene, self.W, self.H)
+        self.scene = scene
 
     def set_mode(self, mode):
         if mode not in MODES:

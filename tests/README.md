@@ -1,5 +1,7 @@
 # Các ca kiểm tra SketchMotion
 
+[Phông nền riêng](rendering/test_backgrounds.py) kiểm tra cắt giữa ảnh dọc và ngang, kênh alpha và các định dạng ảnh. [Thao tác sân khấu](stage/test_navigation.py) kiểm tra thêm nhiều phông, sửa khớp, hủy chọn và thả tệp lỗi. [Lưu nhân vật](character/test_storage.py) xác nhận mở lại được phông khi mất tệp nguồn và loại dữ liệu nhúng không hợp lệ.
+
 Các ca dưới đây lấy từ [Bảng 3.3](../docs/report/Report.md#bang-33). Chạy `python -m pytest tests -q` để kiểm tra toàn bộ. Các ca PyGame dùng trình điều khiển SDL giả lập. Kiểm thử thiếu mô hình chỉ xác minh thông báo lỗi, chưa đo khả năng đọc webcam thật.
 
 [Kiểm thử giao diện](stage/test_navigation.py) bao gồm nhập ảnh từ các nút trên bìa, đổi kích thước, kiểm tra tọa độ chuột trên sân khấu, quay lại bản vẽ, đặt lại khớp, tạm dừng và đổi phông. [Kiểm thử nhận xương](rigging/test_image_pose.py) kiểm tra quy ước tọa độ, điểm chưa chắc chắn, thiếu trọng số và dữ liệu xuất. Ca chạy ONNX thật tự bỏ qua khi thiếu tệp. Chạy `python -m tools.download_models` để có đủ trọng số.
