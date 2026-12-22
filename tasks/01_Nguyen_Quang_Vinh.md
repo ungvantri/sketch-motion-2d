@@ -17,6 +17,8 @@ Vinh phụ trách ảnh đầu vào và màn hình PyGame. Phần xử lý ảnh
 
 ## 2. Hiển thị và trò chơi vượt chướng ngại vật
 
+- [x] Cho phép [thêm ảnh làm phông](../src/stage/background_picker.py) bằng nút, phím B hoặc kéo thả. Giữ tỉ lệ khi [đưa ảnh lên sân khấu](../src/rendering/scenery.py) và [lưu phông đang chọn](../src/character/storage.py) cùng nhân vật. Xem [kết quả thử](../docs/experiments/2026-12-22/character_editor/ket_qua.md#phong-rieng).
+
 - [x] Phụ trách vòng lặp PyGame, chuyển giữa chế độ xem thử và hai trò chơi. Hiển thị khung hình, điểm và trạng thái do từng trò cung cấp. Khi chọn webcam, hiển thị [ảnh và xương](../src/stage/webcam_preview.py) ở góc trên bên phải. Cho phép quay về màn hình chọn nhân vật cả khi đang chơi và khi [tạm dừng](../docs/experiments/2026-12-20/editor_and_webcam/paused.png).
 - [x] Cài đặt trò vượt chướng ngại vật. Dùng vùng nhân vật sau biến đổi để xét va chạm, phân biệt né thành công với va chạm và cập nhật điểm theo luật nhóm thống nhất.
 

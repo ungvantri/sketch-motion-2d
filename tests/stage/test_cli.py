@@ -68,6 +68,38 @@ def test_redirected_output_preserves_vietnamese_on_legacy_windows_encoding(tmp_p
     assert "ảnh:" in result.stdout.decode("utf-8")
 
 
+def test_silent_export_of_saved_background_on_windows(tmp_path):
+    import numpy as np
+
+    from src.character.project import open_character
+    from src.character.storage import save_character
+    from src.rendering.scenery import CustomBackground
+
+    color = (132, 173, 128)
+    scene = CustomBackground(np.full((600, 800, 3), color, np.uint8))
+    path = save_character(open_character(), scene, tmp_path / "phông riêng")
+    subprocess.run(
+        [
+            sys.executable,
+            "-B",
+            str(PROJECT_ROOT / "main.py"),
+            "--image",
+            str(path),
+            "--mode",
+            "preview",
+            "--auto",
+            "1",
+            "--save",
+            str(tmp_path),
+        ],
+        env={**os.environ, "PYTHONIOENCODING": "cp1252"},
+        stdout=subprocess.DEVNULL,
+        check=True,
+        timeout=60,
+    )
+    assert tuple(load_image(tmp_path / "preview_0000.png")[0, 0]) == color
+
+
 def test_interactive_mode_respects_flag(monkeypatch):
     seen = []
     monkeypatch.setattr("src.stage.playback.run_app", lambda app, *a, **kw: seen.append(app.mode))

@@ -3,13 +3,11 @@
 import cv2
 import pygame as pg
 
-from src.paths import BACKGROUNDS
-from src.rendering.scenery import SCENES
+from src.stage.background_picker import BackgroundPicker
 from src.stage.session import MODES
 from src.stage.webcam_preview import draw_preview
 from src.ui import display
 from src.ui.studio import (
-    ACCENT,
     BG,
     INK,
     LIGHT,
@@ -17,7 +15,6 @@ from src.ui.studio import (
     Studio,
     box,
     icon,
-    image,
     keycap,
     label,
     rule,
@@ -25,7 +22,7 @@ from src.ui.studio import (
 )
 
 
-def _panel(ui, app, current, names, paused, source=None, can_save=False):
+def _panel(ui, app, current, names, paused, picker, source=None, can_save=False):
     s = ui.surface
     camera = current == "webcam"
     if camera:
@@ -57,26 +54,23 @@ def _panel(ui, app, current, names, paused, source=None, can_save=False):
     if app.mode == "obstacle" and current == "mouse":
         hint = "Dùng phím mũi tên trái, phải"
     ui.status(hint, "800 × 600 px", "mouse" if current == "mouse" else "movie", paused)
-    label(s, "Phông nền", 892, 529, 16, INK, 750)
+    picker.draw(ui, app.scene)
     if can_save:
-        ui.button("save", (1000, 507, 156, 34), "Lưu  ·  Ctrl+S", kind="outline", size=14)
-    for i, key in enumerate(SCENES):
-        r = pg.Rect(894 + 91 * i, 552, 78, 52)
-        if ui.zone(key, r) or app.scene == key:
-            box(s, r.inflate(8, 8), ACCENT, 4)
-            box(s, r.inflate(4, 4), BG, 3)
-        s.blit(image(BACKGROUNDS / f"{key}.png", r.size), r)
-    ui.button("edit", (892, 642, 154, 54), "Sửa khớp", "rig", "outline", size=16)
+        ui.button("edit", (892, 642, 90, 54), "Sửa khớp", kind="outline", size=15)
+        ui.button("save", (990, 642, 58, 54), "Lưu", kind="outline", size=15)
+    else:
+        ui.button("edit", (892, 642, 154, 54), "Sửa khớp", "rig", "outline", size=16)
     ui.button("restart", (1056, 642, 46, 54), symbol="restart", kind="outline")
     ui.button("pause", (1110, 642, 46, 54), symbol="play" if paused else "pause", kind="primary")
 
 
-def _play(app, sources, first, fps, webcam_factory, save):
+def _play(app, sources, first, fps, webcam_factory, save, backgrounds):
     pg.init()
     screen = pg.display.get_surface()
     if screen is None:
         screen = window()
     ui = Studio(screen)
+    picker = BackgroundPicker(app.scene, backgrounds)
     stage = pg.Surface(STAGE.size)
     names = list(sources)
     current = first if first in names else names[0]
@@ -86,6 +80,7 @@ def _play(app, sources, first, fps, webcam_factory, save):
     help_rows = [
         ("1 / 2 / 3", "Chọn chế độ hoặc chơi lại"),
         ("Tab", "Đổi nguồn điều khiển"),
+        ("B / Kéo thả", "Thêm ảnh làm phông nền"),
         ("Trái / Phải", "Dịch nhân vật khi dùng chuột"),
         ("Space", "Tạm dừng hoặc tiếp tục"),
         ("Backspace", "Chỉnh lại khớp"),
@@ -94,7 +89,7 @@ def _play(app, sources, first, fps, webcam_factory, save):
     ui.start(3, True)
     if save:
         help_rows.append(("Ctrl + S", "Lưu nhân vật và phông nền"))
-    _panel(ui, app, current, names, paused, can_save=bool(save))
+    _panel(ui, app, current, names, paused, picker, can_save=bool(save))
     while True:
         try:
             for e, pos, action, key in ui.events():
@@ -121,9 +116,10 @@ def _play(app, sources, first, fps, webcam_factory, save):
                     current, paused = action, False
                 elif key == pg.K_SPACE or action in ("pause", "pause_stage", "resume"):
                     paused = not paused
-                elif action in SCENES:
-                    app.set_scene(action)
-                    if paused:
+                else:
+                    scene = picker.choose(ui, e, action, key)
+                    if scene is not None:
+                        app.set_scene(scene)
                         paused = False
         except SystemExit:
             return None
@@ -176,18 +172,18 @@ def _play(app, sources, first, fps, webcam_factory, save):
             ui.button("resume", (cx + 6, cy + 4, 138, 44), "Tiếp tục", "play", "primary")
             # Đăng ký nền sau hai nút để thao tác trên nút được ưu tiên.
             ui.zone("pause_stage", STAGE)
-        _panel(ui, app, current, names, paused, src, can_save=bool(save))
+        _panel(ui, app, current, names, paused, picker, src, can_save=bool(save))
         ui.finish(help_rows)
         clock.tick(fps)
 
 
-def run_app(app, sources, first="mouse", fps=30, webcam_factory=None, save=None):
+def run_app(app, sources, first="mouse", fps=30, webcam_factory=None, save=None, backgrounds=None):
     """Chỉ mở webcam khi được chọn và luôn trả thiết bị khi rời chế độ đó."""
     sources = dict(sources)
     if webcam_factory is not None:
         sources["webcam"] = None
     try:
-        return _play(app, sources, first, fps, webcam_factory, save)
+        return _play(app, sources, first, fps, webcam_factory, save, [] if backgrounds is None else backgrounds)
     finally:
         if sources.get("webcam") is not None:
             sources["webcam"].close()

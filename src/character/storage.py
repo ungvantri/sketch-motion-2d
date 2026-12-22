@@ -16,7 +16,7 @@ from src.character.mochi import mochi
 from src.character.preparation import WORK_SIZE
 from src.character.project import Project, prepare_drawing
 from src.paths import SAVED_CHARACTERS
-from src.rendering.scenery import SCENES
+from src.rendering.scenery import SCENES, STAGE_SIZE, CustomBackground
 from src.rigging.image_pose import JointEstimate
 from src.rigging.skeleton import BONE_TABLE
 
@@ -35,12 +35,12 @@ def _encode(image):
     return base64.b64encode(png).decode("ascii")
 
 
-def _decode(text, *, mask=False):
+def _decode(text, *, mask=False, size=None):
     raw = base64.b64decode(text, validate=True)
     if len(raw) < 24 or not raw.startswith(bytes.fromhex("89504e470d0a1a0a0000000d49484452")):
         raise ValueError("Dữ liệu ảnh không hợp lệ.")
     w, h = struct.unpack(">II", raw[16:24])
-    if not 0 < w * h <= MAX_PIXELS or (mask and (w, h) != WORK_SIZE):
+    if not 0 < w * h <= MAX_PIXELS or (size and (w, h) != size):
         raise ValueError("Sai kích thước ảnh.")
     image = cv2.imdecode(np.frombuffer(raw, dtype=np.uint8), cv2.IMREAD_UNCHANGED)
     if image is None or image.dtype != np.uint8:
@@ -79,7 +79,6 @@ def save_character(project, scene, folder=None):
     item = project.prepared
     data = {
         "format": "SketchMotion/1",
-        "scene": scene,
         "origin": project.origin,
         "photo": item.photo,
         "original": _encode(item.original),
@@ -88,6 +87,13 @@ def save_character(project, scene, folder=None):
         "suggested": _joints(project.estimate.joints, edited=False),
         "uncertain": list(project.estimate.uncertain),
     }
+    if isinstance(scene, CustomBackground):
+        data["scene"] = "custom"
+        data["background"] = _encode(scene.bgr)
+    elif scene in SCENES:
+        data["scene"] = scene
+    else:
+        raise ValueError("Phông nền không hợp lệ.")
     content = json.dumps(data, ensure_ascii=False, allow_nan=False).encode("utf8")
     if len(content) > MAX_BYTES:
         raise ValueError("Tệp nhân vật quá lớn.")
@@ -111,7 +117,12 @@ def load_character(path):
         raise ValueError("Tệp nhân vật quá lớn.")
     try:
         data = json.loads(path.read_text(encoding="utf8"))
-        if data["format"] != "SketchMotion/1" or data["scene"] not in SCENES:
+        if data["format"] != "SketchMotion/1":
+            raise ValueError
+        scene = data["scene"]
+        if scene == "custom":
+            scene = CustomBackground(_decode(data["background"], size=STAGE_SIZE))
+        elif scene not in SCENES:
             raise ValueError
         original = _decode(data["original"])
         origin = data["origin"]
@@ -122,7 +133,7 @@ def load_character(path):
         if origin == "draw" and original.shape != (WORK_SIZE[1], WORK_SIZE[0], 3):
             raise ValueError
         item = prepare_drawing(original, data["photo"])
-        mask = _decode(data["mask"], mask=True)
+        mask = _decode(data["mask"], mask=True, size=WORK_SIZE)
         x, y, w, h = item.bounds
         if np.count_nonzero(mask) != np.count_nonzero(mask[y : y + h, x : x + w]):
             raise ValueError
@@ -135,6 +146,6 @@ def load_character(path):
         if not set(uncertain) <= JOINT_NAMES:
             raise ValueError
         estimate = JointEstimate(suggested, "Đã lưu", "Đã khôi phục các khớp", uncertain)
-        return Project(item, origin, estimate, joints, scene=data["scene"])
+        return Project(item, origin, estimate, joints, scene=scene)
     except (KeyError, TypeError, ValueError, OverflowError, RecursionError, cv2.error) as err:
         raise ValueError("Tệp nhân vật bị lỗi hoặc không đúng phiên bản.") from err
