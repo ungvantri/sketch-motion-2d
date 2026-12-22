@@ -176,9 +176,7 @@ class Studio:
         label(s, "SketchMotion", pad + 55, middle, 25, ACCENT if home else INK, 990)
         help_x = SIZE[0] - pad - 120
         if can_home:
-            self.button(
-                "home", (help_x - 136, middle - 20, 116, 40), "Trang chủ", "home", "outline", size=14
-            )
+            self.button("home", (help_x - 136, middle - 20, 116, 40), "Trang chủ", "home", "outline", size=14)
         hot = self.zone("help", (help_x - 7, middle - 20, 135, 40))
         icon(s, "keys", help_x + 8, middle, ACCENT if hot else INK, 20)
         label(s, "Phím tắt", help_x + 26, middle, 14, ACCENT if hot else INK, 750)
@@ -217,9 +215,7 @@ class Studio:
             x = r.centerx - (font(size, 750).size(title)[0] + 7) // 2 if title else r.centerx
             icon(s, symbol, x, r.centery, fg, 19 if title else 21)
         if title:
-            label(
-                s, title, r.centerx + spacing // 2, r.centery, size, fg, 750, "center", r.w - spacing - 8
-            )
+            label(s, title, r.centerx + spacing // 2, r.centery, size, fg, 750, "center", r.w - spacing - 8)
         return hover
 
     def sidebar(self, title, hint):

@@ -5,19 +5,20 @@ import io
 import urllib.request
 import zipfile
 
-from src.motion.tracking import MODEL_URL
+from src.model_files import SHA256
 from src.paths import MODEL_DIR, RTMPOSE_MODEL, WEBCAM_MODEL
 
+WEBCAM_URL = (
+    "https://storage.googleapis.com/mediapipe-models/pose_landmarker/"
+    "pose_landmarker_lite/float16/1/pose_landmarker_lite.task"
+)
 POSE_URL = (
     "https://download.openmmlab.com/mmpose/v1/projects/rtmposev1/onnx_sdk/"
     "rtmpose-m_simcc-body7_pt-body7_420e-256x192-e48f03d0_20230504.zip"
 )
 MODELS = {
-    RTMPOSE_MODEL.name: (POSE_URL, "5c0a4bf67953e6d2ac43ce15e77dc9d5d354ae18430a47d2c5963a7bc5683e3c"),
-    WEBCAM_MODEL.name: (
-        MODEL_URL,
-        "59929e1d1ee95287735ddd833b19cf4ac46d29bc7afddbbf6753c459690d574a",
-    ),
+    RTMPOSE_MODEL.name: (POSE_URL, SHA256[RTMPOSE_MODEL.name]),
+    WEBCAM_MODEL.name: (WEBCAM_URL, SHA256[WEBCAM_MODEL.name]),
 }
 
 

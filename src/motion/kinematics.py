@@ -28,11 +28,6 @@ def angle_diff(a, b):
     return normalize_angle(a - b)
 
 
-def clamp(value, low, high):
-    """Giới hạn biên độ góc khớp."""
-    return max(low, min(high, value))
-
-
 def forward_kinematics(start, length, angle_deg):
     """Điểm cuối B = A + L * (cos(theta), sin(theta))."""
     t = math.radians(angle_deg)
@@ -53,7 +48,7 @@ def two_bone_ik(shoulder, target, len_upper, len_fore, side="r"):
         return math.degrees(base), math.degrees(base)
     d = math.hypot(dx, dy)
     d = max(abs(len_upper - len_fore) + 1e-6, min(len_upper + len_fore - 1e-6, d))
-    cos_a = (len_upper ** 2 + d ** 2 - len_fore ** 2) / (2 * len_upper * d)
+    cos_a = (len_upper**2 + d**2 - len_fore**2) / (2 * len_upper * d)
     a = math.acos(max(-1.0, min(1.0, cos_a)))
     upper = base + (a if side == "r" else -a)
     elbow = (shoulder[0] + len_upper * math.cos(upper), shoulder[1] + len_upper * math.sin(upper))

@@ -1,7 +1,7 @@
 """Lớp vẽ của mèo Mochi. Tất cả tọa độ tính bằng pixel, gốc mỗi chi đặt tại khớp."""
 
-from src.compositing.layers import DRAW_ORDER
-from src.samples import MOCHI_JOINTS
+from src.character.mochi import MOCHI_JOINTS
+from src.rendering.compositor import DRAW_ORDER
 
 INK = "#222622"
 RED = "#eb4e2b"

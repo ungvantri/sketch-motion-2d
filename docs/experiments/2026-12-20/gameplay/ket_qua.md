@@ -5,7 +5,7 @@
 | Ca kiểm tra | GAME, kiểm thử tự động bằng `tools/run_experiments.py`, ngày 2026-12-20 |
 | Dữ liệu đầu vào | Nhân vật mẫu, bot tự chơi |
 | Môi trường | Python 3.12.10, NumPy 2.5.4, OpenCV 5.0.0; CPU: Intel64 Family 6 Model 151 Stepping 2, GenuineIntel; 12 luồng; hệ điều hành Windows |
-| Cách tái hiện | `python -m tools.run_experiments` |
+| Cách tái hiện | `python -m tools.experiments.benchmark` |
 | Kết quả mong đợi | Hai game chạy hết thời gian, điểm và va chạm cập nhật đúng. |
 | Kết luận | Đạt về mặt tích hợp. Chưa thử với người chơi thật. |
 

@@ -5,7 +5,7 @@
 | Ca kiểm tra | KT01, kiểm thử tự động bằng `tools/run_experiments.py`, ngày 2026-12-19 |
 | Dữ liệu đầu vào | Nhân vật mẫu 400x500, áo trắng trên giấy trắng, 4 bộ dữ liệu x 5 ảnh |
 | Môi trường | Python 3.12.3, NumPy 2.5.4, OpenCV 5.0.0; CPU: Intel(R) Xeon(R) Processor @ 2.10GHz; 1 luồng; hệ điều hành Linux |
-| Cách tái hiện | `python -m tools.run_experiments` |
+| Cách tái hiện | `python -m tools.experiments.benchmark` |
 | Kết quả mong đợi | Áo trắng còn nguyên, nền và khe giữa hai chân trong suốt. |
 | Kết luận | Đạt với M3 ở cả 4 bộ dữ liệu: IoU từ 0.968 và áo trắng còn nguyên. M2 (không tiền xử lý) ngang M3 khi bóng nhẹ nhưng hỏng khi bóng rất mạnh (IoU 0.052). Ngược lại, M3 kém M2 0.031 IoU ở bút chì nhạt với bóng vừa vì nét mảnh bị mất khi chia nền sáng. M1 mất toàn bộ áo trắng trên ảnh sạch (IoU 0.773) và hỏng khi có bóng đổ (IoU thấp nhất 0.194). Vì vậy tiền xử lý nên là tùy chọn (bật bằng `--photo`), dùng khi ảnh chụp có bóng nặng. |
 

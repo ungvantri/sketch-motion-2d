@@ -24,12 +24,23 @@ PGS.TS. Hoàng Văn Dũng
 
 *Tp. Hồ Chí Minh, tháng 10 năm 2026*
 
+**Bản cập nhật kỹ thuật ngày 22/12/2026** · [Tra cứu đường đi của dữ liệu, hàm và tệp](huong_dan_ma_nguon.md) · [Chạy thử](../../README.md#chay-thu)
+
+## Tóm tắt
+
+SketchMotion nhận một ảnh nhân vật hoặc nét vẽ bằng chuột, cho phép chỉnh mặt nạ, dựng bộ xương 2D và điều khiển nhân vật trên sân khấu. Đề tài tập trung vào ba vấn đề xử lý ảnh. Thứ nhất, làm sao giữ phần áo trắng có cùng màu với giấy. Thứ hai, làm sao xoay cẳng tay quanh đúng khuỷu mà không làm mờ ảnh qua nhiều lần biến đổi. Thứ ba, làm sao để chỉ những điểm thật sự hiển thị mới tham gia tương tác. Mặt nạ dựa trên liên thông, phép biến đổi affine trên ảnh con gốc và kiểm tra alpha sau biến đổi giải quyết lần lượt ba vấn đề trên.
+
+Hai bộ trọng số có nhiệm vụ riêng. RTMPose-M gợi ý các khớp của hình vẽ. MediaPipe Pose Landmarker Lite cung cấp tư thế điều khiển. Trên năm tư thế của cùng một nhân vật mẫu, sai số trung bình sau xử lý là [11,52 px](#bang-49) trên khung 400 × 500. Trên một ảnh kiểm thử của Google, 12 mốc điều khiển lệch trung bình [5,34 px](#bang-410) so với tọa độ đi kèm. Hai phép đo dùng thang ảnh và dữ liệu khác nhau nên không dùng để xếp hạng hai mô hình. Hiệu năng đầu cuối với camera vật lý và độ chính xác trên tranh vẽ tay độc lập còn cần kiểm chứng.
+
 # MỤC LỤC
 1. [Mở đầu](#phan-1)
 2. [Cơ sở lý thuyết, công cụ và môi trường phát triển](#phan-2)
 3. [Phân tích, thiết kế giải pháp](#phan-3)
 4. [Thực nghiệm và đánh giá](#phan-4)
 5. [Kết luận và hướng phát triển](#phan-5)
+6. [Tài liệu tham khảo](#tai-lieu)
+
+**Tra nhanh** · [Đối chiếu bài giảng](#bai-giang) · [Dữ liệu bàn giao](#du-lieu) · [Hai mô hình](#kiem-tra-mo-hinh) · [Kiểm thử và bàn giao](#ban-giao)
 
 # DANH MỤC VIẾT TẮT
 
@@ -46,6 +57,11 @@ PGS.TS. Hoàng Văn Dũng
 | RGB | Red, Green, Blue | Ba kênh màu đỏ, lục và lam |
 | RGBA | Red, Green, Blue, Alpha | Ba kênh màu kèm kênh biểu diễn độ đục |
 | VS Code | Visual Studio Code | Môi trường soạn thảo mã nguồn |
+| BGR / BGRA | Blue, Green, Red, Alpha | Thứ tự kênh mặc định khi đọc ảnh màu bằng OpenCV, có hoặc không có alpha |
+| ONNX | Open Neural Network Exchange | Định dạng mô hình RTMPose chạy bằng ONNX Runtime |
+| SimCC | Simple Coordinate Classification | Dự đoán vị trí độc lập trên hai trục, giải mã về pixel |
+| ROI | Region of interest | Vùng ảnh cần xử lý, giới hạn bằng hộp bao |
+| EMA | Exponential moving average | Trung bình trượt hàm mũ cho điểm mốc theo thời gian |
 
 # DANH MỤC HÌNH ẢNH
 
@@ -64,6 +80,10 @@ PGS.TS. Hoàng Văn Dũng
 [Hình 4.3. Khuỷu tay phải gập 90° với overlap bằng 0, 3, 6 và 10 điểm ảnh](#hinh-43)
 
 [Hình 4.4. Màn hình trò chơi đập chuột (trái) và vượt chướng ngại vật (phải)](#hinh-44)
+
+[Hình 4.5. So sánh khớp gợi ý và khớp tham chiếu trên tám mẫu](#hinh-45)
+
+[Hình 4.6. Giao diện webcam với điểm mốc mô phỏng](#hinh-46)
 
 # DANH MỤC BẢNG
 
@@ -95,6 +115,10 @@ PGS.TS. Hoàng Văn Dũng
 
 [Bảng 4.8. Mức độ đáp ứng các yêu cầu chức năng](#bang-48)
 
+[Bảng 4.9. Sai số khớp trước và sau khi sửa](#bang-49)
+
+[Bảng 4.10. Đối chiếu kết quả với dữ liệu kiểm thử MediaPipe](#bang-410)
+
 <a id="phan-1"></a>
 
 # PHẦN 1. MỞ ĐẦU
@@ -123,7 +147,7 @@ Ba khó khăn chính chi phối thiết kế của hệ thống.
 
 Về xử lý ảnh số, nhóm nghiên cứu mối liên hệ giữa phân vùng ảnh, biến đổi hình học, nội suy, biến dạng và tổng hợp ảnh. Mặt nạ quyết định điểm ảnh nào thuộc nhân vật. Cấu trúc xương xác định từng bộ phận dịch chuyển ra sao. Phép biến dạng đưa màu sắc và đường nét đến vị trí mới. Cuối cùng, thứ tự lớp và kênh alpha quyết định phần nào còn nhìn thấy tại vùng chồng lấp.
 
-Hai trò chơi dự kiến tạo ra hai tình huống kiểm tra khác nhau. Trong **đập chuột**, người chơi cần đưa tay nhân vật đến một mục tiêu cụ thể. Trong **vượt chướng ngại vật**, người chơi cần điều khiển vị trí hoặc tư thế của nhân vật để né vật cản. Tình huống thứ nhất giúp quan sát độ ổn định của đầu chi, còn tình huống thứ hai giúp kiểm tra sự phối hợp giữa thân và các chi khi toàn bộ nhân vật di chuyển.
+Hai trò chơi tạo ra hai tình huống kiểm tra khác nhau. Trong **đập chuột**, người chơi cần đưa tay nhân vật đến một mục tiêu cụ thể. Trong **vượt chướng ngại vật**, người chơi cần điều khiển vị trí hoặc tư thế của nhân vật để né vật cản. Tình huống thứ nhất giúp quan sát độ ổn định của đầu chi, còn tình huống thứ hai giúp kiểm tra sự phối hợp giữa thân và các chi khi toàn bộ nhân vật di chuyển.
 
 ### 1.2.2. Yêu cầu chức năng
 
@@ -166,7 +190,7 @@ SketchMotion tập trung vào nhân vật dạng người nhìn chính diện tr
 
 ## 2.1. Ngôn ngữ, môi trường lập trình và thư viện
 
-Nhóm định hướng sử dụng Python để tổ chức chương trình thành các mô-đun. Khâu chuẩn bị tạo ra dữ liệu có thể dùng lại trong suốt phiên hoạt họa, gồm ảnh con, vị trí khớp và chiều dài xương. Khâu xử lý theo thời gian thực tiếp nhận tư thế mới, cập nhật phép biến đổi và dựng khung hình. Cách phân chia này giúp tránh lặp lại việc tách nền và phân vùng nhân vật mỗi khi webcam cung cấp một ảnh mới.
+Nhóm sử dụng Python để tổ chức chương trình thành các mô-đun. Khâu chuẩn bị tạo ra dữ liệu có thể dùng lại trong suốt phiên hoạt họa, gồm ảnh con, vị trí khớp và chiều dài xương. Khâu xử lý theo thời gian thực tiếp nhận tư thế mới, cập nhật phép biến đổi và dựng khung hình. Cách phân chia này giúp tránh lặp lại việc tách nền và phân vùng nhân vật mỗi khi webcam cung cấp một ảnh mới.
 
 <a id="bang-21"></a>
 
@@ -178,7 +202,11 @@ Nhóm định hướng sử dụng Python để tổ chức chương trình thà
 | VS Code | Môi trường phát triển | Soạn thảo, tổ chức mã nguồn và kiểm tra giá trị trung gian khi gỡ lỗi. |
 | OpenCV | Xử lý ảnh và thu nhận video | Đọc ảnh, thay đổi kích thước, xử lý mặt nạ, biến đổi hình học và đọc khung hình webcam [\[2\]](#tl-2), [\[3\]](#tl-3). |
 | PyGame | Hiển thị và tương tác | Tiếp nhận sự kiện, hiển thị khung hình, cập nhật đối tượng và trạng thái trò chơi [\[4\]](#tl-4). |
-| Mô hình nhận diện tư thế có sẵn | Trích xuất dữ liệu điều khiển | Cung cấp các điểm mốc cơ thể và thông tin độ tin cậy để sử dụng trong nhánh webcam. |
+| NumPy | Biểu diễn dữ liệu | Mảng pixel, mặt nạ, vectơ tọa độ, ma trận affine và tính toán vị trí gần nhất. |
+| RTMPose-M Body7 và ONNX Runtime | Khớp trong hình tĩnh | Suy luận trên CPU từ ảnh đã tách nền, gợi ý tư thế ban đầu [10](#tl-10). |
+| MediaPipe Pose Landmarker Lite | Tư thế người | Phát hiện và ước lượng điểm mốc của một người từ khung hình RGB [9](#tl-9). |
+| Tk và PyGame | Giao diện | Tk mở hộp chọn tệp. PyGame quản lý nét vẽ, sửa mặt nạ, kéo khớp, sân khấu và phím tắt. |
+| pytest và PyInstaller | Kiểm chứng và đóng gói | Thử từng phép biến đổi, mô phỏng sự kiện và tạo gói chạy ngoại tuyến cho Windows. |
 
 Khi trao đổi dữ liệu giữa các mô-đun, cần thống nhất thứ tự kênh màu, khoảng giá trị của alpha và hệ tọa độ. Ví dụ, một ảnh có thể hiển thị đúng hình dạng nhưng bị đổi màu đỏ thành xanh lam nếu nơi đọc và nơi hiển thị hiểu thứ tự kênh khác nhau. Tương tự, dùng tọa độ trong ảnh con như tọa độ màn hình sẽ làm sai tâm xoay dù góc tính được là chính xác.
 
@@ -294,6 +322,22 @@ Ví dụ, nếu một kênh màu của tay áo có giá trị 200, nền có gi�
 
 Tại khuỷu tay, làm mềm biên giúp giảm sự thay đổi đột ngột của độ đục ở đường cắt. Biện pháp này chỉ có tác dụng khi ảnh con đã phủ đến vùng cần nối. Nếu giữa hai mảnh tồn tại một khoảng trống, cả hai giá trị alpha tại đó đều bằng 0. Khi ấy cần kiểm tra lại điểm neo hoặc vùng cắt trước khi điều chỉnh độ mềm của biên.
 
+<a id="bai-giang"></a>
+
+## 2.3. Đối chiếu kỹ thuật với bài giảng môn Xử lý ảnh số
+
+Các trang dưới đây tính theo số trang PDF của bộ bài giảng PGS.TS. Hoàng Văn Dũng. Cột cuối chỉ rõ điều kiện kiểm tra trong đồ án để phân biệt kiến thức nền, thuật toán được dùng trong ứng dụng và hướng chưa triển khai.
+
+| Chương, trang | Nội dung liên quan | Áp dụng và cách kiểm chứng trong SketchMotion |
+| --- | --- | --- |
+| [Chương 1](https://drive.google.com/file/d/13-qENw_NPNlIM6SOxw6HqwwoQPBWeubm/view?usp=sharing), tr. 13–15, 32–36, 54 | Ảnh số, chuỗi xử lý, tách kênh, đổi mức xám | So điểm ảnh biết trước giữa BGR, RGBA và PyGame. Trên PNG có alpha một phần, kiểm tra màu biên khi thay kích thước. |
+| [Chương 2](https://drive.google.com/file/d/1TdhXtbkq-xfH5Hi0ii4tOmKNui5KU-n4/view), tr. 65–68, 72–76 và [thực hành](https://drive.google.com/file/d/1y0nWtkFcfJ-MbR04qwzwTnOHEJZf9b8c/view), tr. 1–5 | Lọc lân cận, Gaussian, trung vị | Dùng ảnh có bóng và nhiễu để đo IoU trước và sau khi chia nền sáng. Đối chiếu nét mảnh với ảnh gốc bằng Tab. |
+| [Chương 3](https://drive.google.com/file/d/1MeT-gLM2b6i-uYUgGGhShyf3y7wurhpE/view), tr. 41–44, 49, 59 | Lọc thông thấp và thông cao trong miền tần số | Là hướng đối chiếu nếu cần nghiên cứu nhiễu tuần hoàn. Bản hiện tại lọc trong miền không gian. Chưa đo hiệu quả lọc Fourier. |
+| [Chương 4](https://drive.google.com/file/d/1Rt_LIyk32vXRko9dujTmcCWTQf8pEl_S/view), tr. 24, 31–35 | Mở, đóng, liên thông và lấp vùng | Phép mở theo bốn hướng bảo vệ nét. Phép đóng nối các đứt đoạn nhỏ trước khi đổ nước. Thử vùng áo trắng và khe chân. |
+| [Chương 5](https://drive.google.com/file/d/1Lox7q6dVHN8o11sFSY1I_QAtqWyYrVtt/view), tr. 40–42, 54, 56–57 | Phân ngưỡng Otsu và phân vùng | Tìm nét tối, tách vùng thông ra biên. Khi chia ảnh con, so hợp các mặt nạ với ảnh gốc, cho phép chồng ở chỗ nối. |
+| [Chương 6](https://drive.google.com/file/u/0/d/1k7mF2I9cOdOdeaacALSI3omq-cH8pMc4/view), tr. 4–5, 7–8 | Đặc trưng hình học, dịch, xoay và thay đổi tỷ lệ | Đo bề rộng từng hàng và tìm đoạn liên thông. So vị trí điểm neo trước và sau phép xoay 90°. Cách đo khớp ở đây dựa trên tọa độ và mặt nạ. |
+| [Chương 7](https://drive.google.com/file/u/0/d/1TE82YQ-AviOWJkvMRZRHM9uihjnehZBl/view), tr. 4, 9, 70–74 | Lớp mẫu, SVM, CNN và đặc trưng học được | Cơ sở để hiểu mô hình huấn luyện sẵn. Đồ án dùng suy luận và hậu xử lý điểm mốc. Nhóm không huấn luyện CNN hay SVM từ đầu. |
+
 <a id="phan-3"></a>
 
 # PHẦN 3. PHÂN TÍCH, THIẾT KẾ GIẢI PHÁP
@@ -316,9 +360,9 @@ SketchMotion tách dữ liệu mô tả **hình dáng nhân vật** khỏi dữ 
    Hiệu chỉnh mặt nạ                      Kiểm tra và làm mượt
              │                              các điểm mốc người
              ▼                                        │
-  Phân vùng, chỉnh khớp                               │
-     và dựng xương 2D                     Động tác    │
-             │                             có sẵn ──► ◇ Chọn nguồn
+  Gợi ý và chỉnh khớp                                 │
+     và dựng xương 2D                                  │
+             │                         Mẫu, chuột ──► ◇ Chọn nguồn
              │                                        │
              └──────────────────┐   ┌─────────────────┘
                                 ▼   ▼
@@ -336,7 +380,7 @@ SketchMotion tách dữ liệu mô tả **hình dáng nhân vật** khỏi dữ 
 
 Nhánh nhân vật chạy khi người dùng tạo hoặc chỉnh sửa hình vẽ. Sau khi xác nhận, mỗi bộ phận có ảnh con RGBA, khớp neo và thông tin hình học ở tư thế ban đầu. Nếu người dùng chỉ thay đổi động tác, hệ thống có thể dùng lại toàn bộ dữ liệu này.
 
-Nhánh chuyển động cập nhật theo thời gian. Khi dùng webcam, hệ thống suy ra tư thế từ các điểm mốc. Khi phát động tác tích hợp sẵn, dữ liệu chuyển động có thể đi thẳng đến khâu ánh xạ. Cả hai trường hợp đều sử dụng cùng cấu trúc xương để dựng ảnh nhân vật.
+Nhánh chuyển động cập nhật theo thời gian. Webcam cung cấp điểm mốc người, động tác có sẵn cung cấp góc trực tiếp, còn chuột cung cấp đích của cổ tay. Ba nguồn dùng cùng cấu trúc xương để dựng ảnh nhân vật.
 
 Việc phân nhánh cũng giúp tìm nguyên nhân sai lệch. Nếu cẳng tay rời khỏi khuỷu ở cùng một tư thế khi dùng cả hai nguồn, cần kiểm tra vùng cắt, điểm neo và phép biến đổi. Nếu chỉ đầu vào webcam gây rung khi người dùng đứng yên, cần đối chiếu chuỗi tọa độ trước và sau khi làm mượt.
 
@@ -360,7 +404,7 @@ Tệp `character_transform.json` ghi tỷ lệ, độ dời và kích thước c
 
 ### 3.2.2. Phân vùng bộ phận, xác định khớp và dựng cây xương
 
-Hệ thống dựa vào hình học của mặt nạ để gợi ý vị trí đầu, thân và các chi. Người dùng kéo các điểm khớp về vị trí phù hợp với nét vẽ. Ranh giới hai đoạn của cùng một chi cần được xem lại sau khi chỉnh khuỷu tay hoặc đầu gối. Mục đích là để phần ảnh chuyển động theo một xương khớp với phần cơ thể mà xương đó đại diện.
+Hệ thống ưu tiên RTMPose-M cho ảnh ngoài. Khi kết quả thiếu tin cậy, hệ thống dựa vào hình học của mặt nạ để gợi ý vị trí đầu, thân và các chi. Người dùng kéo các điểm khớp về vị trí phù hợp với nét vẽ. Ranh giới hai đoạn của cùng một chi cần được xem lại sau khi chỉnh khuỷu tay hoặc đầu gối. Mục đích là để phần ảnh chuyển động theo một xương khớp với phần cơ thể mà xương đó đại diện.
 
 <a id="bang-31"></a>
 
@@ -402,7 +446,7 @@ Ví dụ, khuỷu tay nằm ở $`(160,100)`$ và ảnh con cẳng tay bắt đ�
 
 ### 3.2.3. Thu nhận và kiểm tra chuỗi điểm mốc
 
-Mỗi khung hình webcam được đưa vào mô hình nhận diện tư thế. Các điểm mốc cần cho chuyển động gồm đầu, vai, khuỷu tay, cổ tay, hông, đầu gối và cổ chân. Hệ thống kiểm tra độ tin cậy, bỏ qua phép đo không đạt yêu cầu rồi làm mượt tọa độ hợp lệ theo thời gian. Đầu ra của bước này là tập điểm mốc chuẩn hóa của một người, kèm trạng thái hợp lệ của từng điểm.
+Mỗi khung hình webcam được đưa vào mô hình nhận diện tư thế. Hai vai, khuỷu tay, cổ tay, hông, đầu gối và cổ chân tạo thành 12 mốc điều khiển. Mũi, ngón trỏ và mũi chân bổ sung cho khung xem trước. Hệ thống kiểm tra độ tin cậy, bỏ qua phép đo không đạt yêu cầu rồi làm mượt tọa độ hợp lệ theo thời gian. Đầu ra của bước này là tập điểm mốc chuẩn hóa của một người, kèm trạng thái hợp lệ của từng điểm.
 
 Nếu tọa độ $`(u,v)`$ được chuẩn hóa riêng theo chiều rộng $`W_{c}`$ và chiều cao $`H_{c}`$ của ảnh webcam, vectơ giữa hai điểm $`A`$ và $`B`$ trong cùng đơn vị điểm ảnh là
 
@@ -413,6 +457,8 @@ Nếu tọa độ $`(u,v)`$ được chuẩn hóa riêng theo chiều rộng $`W
 Xét khung hình $`640 \times 480`$ và hai điểm có độ chênh tọa độ chuẩn hóa đều bằng $`0,1`$. Vectơ sau quy đổi là $`(64,48)`$, tạo góc xấp xỉ $`36,87^{\circ}`$ so với chiều dương trục $`x`$. Tính trực tiếp trên hai độ chênh chuẩn hóa sẽ cho $`45^{\circ}`$. Sai khác này xuất phát từ tỷ lệ khung hình và có thể làm hướng cẳng tay bị lệch.
 
 Khi cổ tay bị che, có thể vẫn quan sát được vai và khuỷu tay. Khi đó đoạn vai – khuỷu còn đủ dữ liệu, còn đoạn khuỷu – cổ tay thiếu một đầu mút. Cần phân biệt trạng thái thiếu dữ liệu với tọa độ $`(0,0)`$ hợp lệ ở góc ảnh để tránh tạo chuyển động giả về góc màn hình.
+
+**Bộ lọc theo thời gian.** Với mốc có tọa độ đo `pₜ`, giá trị làm mượt là `qₜ = αpₜ + (1 − α)qₜ₋₁`. Lần nhận hợp lệ đầu tiên dùng `q₀ = p₀`. Hệ số mặc định 0,5 cho kết quả trong Bảng 4.5. Khi một mốc mất, bộ lọc bỏ trạng thái của mốc đó. Lần thấy lại không bị kéo về vị trí cũ. Ảnh xem trước vẫn dùng điểm đo chưa làm mượt nên xương trên video có thể chuyển động sớm hơn nhân vật.
 
 ### 3.2.4. Ánh xạ góc và tính vị trí khớp bằng động học thuận
 
@@ -466,6 +512,16 @@ W_{1} = (160,100) + 40(0, - 1) = (160,60).
 
 Đoạn chấm biểu diễn vị trí cẳng tay ban đầu. Sau khi gập, khoảng cách từ khuỷu đến cổ tay vẫn là 40 điểm ảnh. Tọa độ $`W_{1}`$ là một mốc để đối chiếu với vị trí tay trên ảnh đã ghép và trong trò chơi.
 
+**Giới hạn và vị trí hông trên sân khấu.** Chênh lệch góc được chuẩn hóa vào khoảng (−180°, 180°]. Góc cẳng tay so với cánh tay trên được giới hạn trong ±150°. Hướng thân so với phương thẳng đứng lên trên được giới hạn trong ±25°. Trung điểm hai hông hợp lệ đầu tiên có hoành độ chuẩn hóa `u₀`. Tại bước t, vị trí đích trên cảnh rộng W là `xₜ = x_gốc + 1,5 × W × (uₜ − u₀)`, giới hạn trong [60, W − 60] px. Độ cao gốc được giữ nguyên. Dịch sang bên 0,1 bề rộng khung webcam tương ứng 120 px trên cảnh rộng 800 px khi chưa chạm giới hạn.
+
+**Động học nghịch cho chuột.** Cho vai S, mục tiêu T và hai chiều dài L₁, L₂. Khoảng cách d từ vai đến đích được giới hạn giữa |L₁ − L₂| và L₁ + L₂ với khoảng đệm 10⁻⁶ để tránh suy biến. Góc lệch của cánh tay trên so với hướng từ vai tới đích được tìm bằng định lý cos.
+
+```math
+a=\arccos\left(\frac{L_1^2+d^2-L_2^2}{2L_1d}\right).
+```
+
+[Hàm giải hai đoạn](../../src/motion/kinematics.py) chọn dấu của a theo bên ảnh để khuỷu gập xuống khi tay dang ngang. Tính vị trí khuỷu bằng động học thuận, sau đó lấy góc từ khuỷu tới đích đã giới hạn. Ví dụ L₁ = 60, L₂ = 40 và đích cách vai 150 px theo phương ngang. Cổ tay chỉ có thể ở gần mức 100 px tính từ vai. Mô hình vẫn bảo toàn chiều dài xương.
+
 ### 3.2.5. Biến dạng ảnh con quanh điểm neo và tổng hợp khung hình
 
 Gọi $`\theta_{i}^{0}`$ là hướng ban đầu của xương trên hình vẽ, $`\theta_{i}`$ là hướng đích và $`\delta_{i} = \theta_{i} - \theta_{i}^{0}`$ là góc cần xoay ảnh con. Dùng độ chênh hướng giúp tránh xoay thêm một lần phần góc đã có sẵn trong hình vẽ. Ma trận xoay trong hệ tọa độ đã quy ước là
@@ -491,7 +547,7 @@ Khi dựng ảnh, hệ thống lấy mẫu màu và alpha của từng ảnh con
 
 ### 3.2.6. Liên kết chuyển động với hai trò chơi
 
-**Đập chuột.** Vùng tay dùng để xét chạm phải đi theo ảnh bàn tay sau biến đổi. Nếu hình vẽ có bàn tay nhô ra khỏi cổ tay, chỉ dùng điểm cổ tay có thể bỏ sót trường hợp đầu ngón tay đã chạm mục tiêu. Vị trí sử dụng để xét chạm và hình ảnh người chơi nhìn thấy phải thuộc cùng một khung hình. Trò chơi cần phân biệt lần chạm mới với việc tay tiếp tục nằm trên cùng mục tiêu.
+**Đập chuột.** [Bộ ghép](../../src/rendering/compositor.py) giữ vùng alpha của từng cẳng tay sau biến đổi cùng vị trí góc trên trái. [Trò chơi](../../src/games/whack_a_mole.py) chiếu từng điểm lên hướng cẳng tay. Vùng bàn tay được ước lượng từ 15% cuối đoạn khuỷu → cổ tay đến hết ngón tay. Phép thử chỉ tính pixel có alpha lớn hơn 10/255 nằm trong mục tiêu bán kính 30 px, thuộc tay có dữ liệu hợp lệ. Đây là ngưỡng dùng thử trên nhân vật mẫu. Mỗi khung được chấm tối đa một lần. Nếu hình vẽ có bàn tay nhô ra khỏi cổ tay, chỉ dùng điểm cổ tay có thể bỏ sót trường hợp đầu ngón tay đã chạm mục tiêu. Vị trí sử dụng để xét chạm và hình ảnh người chơi nhìn thấy phải thuộc cùng một khung hình. Trò chơi cần phân biệt lần chạm mới với việc tay tiếp tục nằm trên cùng mục tiêu.
 
 **Vượt chướng ngại vật.** Khi nhân vật dịch chuyển, vùng tương tác cần cập nhật cả độ dời gốc hông lẫn tư thế các bộ phận liên quan. Nếu hình nhân vật đã tránh sang một bên nhưng vùng va chạm vẫn ở vị trí ban đầu, kết quả tính điểm sẽ khác với diễn biến trên màn hình. Trong bản thử, mỗi 50 khung hình sinh một vật cản 60 × 60 px rơi 5 px mỗi khung. Hộp bao chỉ giúp loại nhanh trường hợp không giao. Trò chơi kiểm tra thêm vùng alpha sau biến đổi lớn hơn 10/255 trong hình vuông đang hiển thị. Va chạm đầu tiên làm vật cản đổi sang đỏ và tăng bộ đếm một lần. Nếu chưa chạm và cạnh trên vật cản đã qua đáy nhân vật, người chơi nhận một điểm. Khi không thấy vùng nhân vật, trò chơi bỏ qua tính điểm. Nhóm cần xác nhận ngưỡng và luật điểm này.
 
@@ -501,8 +557,8 @@ Khi dựng ảnh, hệ thống lấy mẫu màu và alpha của từng ảnh con
 Chuẩn bị nhân vật
     Nhận hình vẽ và chuẩn hóa ảnh
     Tách nền, hiển thị mặt nạ và nhận hiệu chỉnh
-    Phân vùng sơ bộ, gợi ý khớp và nhận hiệu chỉnh
-    Cập nhật ảnh con RGBA, điểm neo, chiều dài và quan hệ giữa các xương
+    Gợi ý khớp từ ảnh và mặt nạ, nhận hiệu chỉnh trước khi cắt lớp
+    Cắt ảnh RGBA thành các lớp BGRA cho OpenCV, lưu điểm neo và quan hệ xương
 
 Trong mỗi lần cập nhật
     Tiếp nhận sự kiện của ứng dụng
@@ -511,13 +567,15 @@ Trong mỗi lần cập nhật
         Kiểm tra độ tin cậy, làm mượt các điểm mốc hợp lệ
     Nếu dùng động tác có sẵn
         Đọc tư thế ứng với thời điểm hiện tại
+    Nếu dùng chuột, chọn bên tay và giải động học nghịch hai đoạn
     Xác định các đoạn xương có đủ dữ liệu để ánh xạ
     Cập nhật gốc hông, ánh xạ và giới hạn góc từng xương
     Tính vị trí khớp theo thứ tự từ gốc đến các nhánh
     Biến đổi ảnh con gốc theo vị trí khớp và hướng xương mới
     Xử lý biên khớp, ghép các lớp nhân vật lên nền ảo
-    Nếu đang chơi
-        Kiểm tra tương tác, cập nhật điểm và trạng thái trò chơi
+    Khi đập chuột, chỉ xét tay đủ dữ liệu vai, khuỷu và cổ tay
+    Khi né vật cản, giữ lượt nếu webcam thiếu một trong hai hông
+    Cập nhật mục tiêu, điểm và trạng thái hợp lệ
     Hiển thị khung hình cùng trạng thái tương ứng
 ```
 
@@ -537,6 +595,21 @@ Thiết kế gồm sáu khâu. Hai khâu đầu chuẩn bị nhân vật, khâu 
 | 4\. Ánh xạ chuyển động | Cây xương và tư thế từ webcam hoặc động tác có sẵn | Vị trí gốc, góc đã giới hạn và tọa độ khớp của nhân vật tại thời điểm hiện tại. |
 | 5\. Biến dạng và tổng hợp | Ảnh con gốc, tư thế đích, thứ tự lớp và nền ảo | Khung hình đã ghép và thông tin vị trí của các bộ phận sau biến đổi. |
 | 6\. Trò chơi và hiển thị | Khung hình, vị trí tương tác, mục tiêu hoặc vật cản, trạng thái trò chơi | Hình ảnh hiển thị, sự kiện tương tác, điểm số và trạng thái được cập nhật. |
+
+<a id="du-lieu"></a>
+
+**Quy ước bàn giao ở Bảng 3.2.** Kích thước thiết kế ghi rộng × cao. Trong NumPy thứ tự là hàng, cột, kênh. Vị trí hình học dùng (x, y), truy cập pixel dùng `ảnh[y, x]`. Cùng một điểm có thể xuất hiện ở nhiều hệ tọa độ khác nhau.
+
+| Bên tạo → bên sử dụng | Giá trị thực tế trong chương trình | Điều kiện cần giữ |
+| --- | --- | --- |
+| Nguyễn Quang Vinh → Ung Văn Trí | `PreparedImage.rgba` có dạng (500, 400, 4) uint8. `mask` dạng (500, 400) có giá trị 0 hoặc 255. `bounds` lưu x, y, rộng, cao. | Màu đến từ bản trước lọc. Vùng ngoài nhân vật trong suốt. Lề không được tô và phần có alpha gốc bằng 0 vẫn trong suốt. |
+| Ung Văn Trí → Nguyễn Minh Huân | `Skeleton.rest` chứa 15 khớp, mỗi điểm là cặp số thực theo pixel khung làm việc. `Part` lưu ảnh BGRA đã cắt, vị trí gốc và neo cục bộ. | Dùng 10 xương. Bên trong OpenCV thứ tự B, G, R, A. `origin + anchor` phải trả đúng vị trí khớp đầu ở tư thế gốc. |
+| Nguyễn Minh Huân → khâu ánh xạ | `PoseDetector` nhận khung BGR, nội bộ dùng RGB. `t_ms` tăng theo mili giây. Mỗi mốc có (u, v) và độ tin cậy. | Cặp mốc và ảnh lật cùng lúc. Điểm mất được loại hoặc đặt `None`. Vị trí (0, 0) có thể hợp lệ. |
+| Nguyễn Minh Huân → Ung Văn Trí | Góc tuyệt đối theo độ, gốc hông theo pixel sân khấu, tập tay hợp lệ, trạng thái hai hông. `warp_part_roi` trả lớp BGRA và độ dời (x₀, y₀) hoặc `None` nếu ngoài khung. | Góc giữ tạm không tạo lại dữ liệu bị mất. Ảnh và alpha của cùng bộ phận đi qua cùng ma trận affine. |
+| Ung Văn Trí → Nguyễn Quang Vinh | Khung BGR (600, 800, 3), alpha toàn thân (600, 800), hộp bao `last_box`, vị trí khớp và vùng cẳng tay cần xét. | Lấy alpha trước khi ghép mục tiêu. Alpha rỗng cho hộp bao `None`. Không dùng màu của phông làm vùng va chạm. |
+| Hai trò chơi → giao diện | `StageSession.step` trả khung BGR và chuỗi trạng thái, giữ số bước `frame_no` cùng điểm. | Dùng một lần gọi đồng bộ cho mỗi tư thế. `frame_no` là bước của lượt chơi, không phải dấu thời gian camera. |
+
+Trong ảnh chính diện, hậu tố `_l` chỉ trái ảnh, tương ứng bên phải cơ thể nhân vật. `_r` có nghĩa ngược lại. Trình sửa đổi nhãn sang tên bên cơ thể. Video lật gương tạo phản hồi như khi soi gương. Tay phải người chơi hiện bên phải màn hình và điều khiển nhánh `_r`. Quy ước này cần được kiểm tra khi so ảnh ngoài với camera.
 
 ### 3.3.1. Nhập liệu và tiền xử lý
 
@@ -605,11 +678,11 @@ Ba phép đối chiếu giúp phân biệt lỗi ở các khâu. Đầu tiên, g
 
 SketchMotion được cài đặt bằng Python với NumPy, OpenCV và PyGame. Hệ thống dùng hai mô hình đã huấn luyện sẵn. [Trình tải](../../tools/download_models.py) kiểm tra SHA-256 và lưu cả hai tệp vào `assets/models/`. Sau bước tải, chương trình xử lý ảnh và video trên máy.
 
-**Dựng tư thế gốc từ hình vẽ.** [`Project.detect()`](../../src/app/character_setup.py) chuyển ảnh màu và mặt nạ đã chỉnh cho [`src/rigging/pose_model.py`](../../src/rigging/pose_model.py). Tệp này nạp [RTMPose-M](https://github.com/open-mmlab/mmpose/blob/main/configs/body_2d_keypoint/rtmpose/README.md) từ `rtmpose-m.onnx` bằng ONNX Runtime trên CPU. Từ 17 mốc dự đoán, ứng dụng giữ 12 mốc ở các chi và tính thêm tâm hông, cổ và đỉnh đầu. Sau khi người dùng chỉnh 15 khớp, [`Skeleton`](../../src/rigging/skeleton.py) xác định chiều dài và hướng gốc của 10 xương. Chế độ mẫu Mochi dùng bộ khớp đã đặt sẵn trong [`src/samples.py`](../../src/samples.py).
+**Dựng tư thế gốc từ hình vẽ.** [`Project.detect()`](../../src/character/project.py) chuyển ảnh màu và mặt nạ đã chỉnh cho [`src/rigging/image_pose.py`](../../src/rigging/image_pose.py). Tệp này nạp [RTMPose-M](https://github.com/open-mmlab/mmpose/blob/main/configs/body_2d_keypoint/rtmpose/README.md) từ `rtmpose-m.onnx` bằng ONNX Runtime trên CPU. Từ 17 mốc dự đoán, ứng dụng giữ 12 mốc ở các chi và tính thêm tâm hông, cổ và đỉnh đầu. Sau khi người dùng chỉnh 15 khớp, [`Skeleton`](../../src/rigging/skeleton.py) xác định chiều dài và hướng gốc của 10 xương. Chế độ mẫu Mochi dùng bộ khớp đã đặt sẵn trong [`src/character/mochi.py`](../../src/character/mochi.py).
 
-**Đo chuyển động của người chơi.** [`src/motion/tracking.py`](../../src/motion/tracking.py) nạp `pose_landmarker_lite.task` bằng MediaPipe Pose Landmarker Lite [\[9\]](#tl-9) và theo dõi một người trong chế độ video. Trong 33 mốc đầu ra, ứng dụng chọn tối đa 17 mốc để [vẽ xương lên ảnh lật gương](../../src/ui/webcam.py). [`WebcamSource.get()`](../../src/app/control_sources.py) lọc và làm mượt 8 mốc gồm hai vai, hai khuỷu, hai cổ tay và hai hông. [`mapping.py`](../../src/motion/mapping.py) tính góc tay, độ nghiêng thân và độ dịch ngang của hông. Các mốc gối và cổ chân hiện chỉ phục vụ hình xem trước.
+**Đo chuyển động của người chơi.** [`src/motion/webcam_tracking.py`](../../src/motion/webcam_tracking.py) nạp `pose_landmarker_lite.task` bằng MediaPipe Pose Landmarker Lite [\[9\]](#tl-9) và theo dõi một người trong chế độ video. Trong 33 mốc đầu ra, ứng dụng chọn tối đa 17 mốc để [vẽ xương lên ảnh lật gương](../../src/stage/webcam_preview.py). [`WebcamSource.get()`](../../src/motion/webcam.py) lọc và làm mượt 12 mốc gồm hai vai, hai khuỷu, hai cổ tay, hai hông, hai đầu gối và hai cổ chân. [`pose_mapping.py`](../../src/motion/pose_mapping.py) tính góc tay và chân, độ nghiêng thân và độ dịch ngang của hông. Hướng hông → gối điều khiển đùi, hướng gối → cổ chân điều khiển cẳng chân. Mỗi đoạn dùng chiều dài trên hình vẽ.
 
-**Ghép chuyển động với nhân vật.** [`App.step()`](../../src/app/stage.py) áp các góc vừa tính lên cây xương của hình vẽ. Chẳng hạn, khi người chơi gập khuỷu, hướng cẳng tay lấy từ webcam còn chiều dài cẳng tay và điểm neo lấy từ nhân vật. Bản đồ [thư mục, tệp nguồn và hàm xử lý](bao_cao_nguyen_quang_vinh.md#ma-nguon) cho phép tra cứu từng khâu của Bảng 4.1. [Hướng dẫn chạy thử](bao_cao_nguyen_quang_vinh.md#chay-thu) chỉ cách kiểm tra nguồn khớp trong dữ liệu xuất.
+**Ghép chuyển động với nhân vật.** [`StageSession.step()`](../../src/stage/session.py) áp các góc vừa tính lên cây xương của hình vẽ. Chẳng hạn, khi người chơi gập khuỷu, hướng cẳng tay lấy từ webcam còn chiều dài cẳng tay và điểm neo lấy từ nhân vật. Xem [từng tệp, hàm và thứ tự gọi](huong_dan_ma_nguon.md#khung-hinh) và [cấu trúc dữ liệu lưu](huong_dan_ma_nguon.md#luu) để đối chiếu với Bảng 4.1.
 
 Nhóm cài đặt quy trình tách nền từ viền phụ, ma trận biến đổi quanh điểm neo, động học thuận và nghịch, làm mượt, hòa trộn alpha và thứ tự lớp. Ngưỡng Otsu, đổ nước (`floodFill`), lọc và `warpAffine` dùng hàm của OpenCV. Nhóm viết thêm bản ánh xạ ngược với nội suy song tuyến tính bằng NumPy để đối chiếu.
 
@@ -619,16 +692,16 @@ Nhóm cài đặt quy trình tách nền từ viền phụ, ma trận biến đ�
 
 | **Khâu** | **Mô-đun chính** | **Nội dung cài đặt** |
 |----|----|----|
-| Nhập liệu và tiền xử lý | preprocessing/, ui/editor.py, ui/screens.py | Đọc ảnh, đổi kích thước giữ tỷ lệ, chia nền sáng, lọc trung vị có bảo vệ nét, tách nền bằng Otsu và đổ nước, vẽ nhân vật và tô hoặc xóa mặt nạ bằng chuột. |
-| Phân vùng và dựng xương | rigging/pose_model.py, auto_joints.py, skeleton.py, parts.py | Gợi ý 15 khớp bằng mô hình hoặc hình dạng mặt nạ, cây xương 10 xương, cắt 10 ảnh con có vùng chồng lấn và biên mềm. |
-| Theo dõi chuyển động | motion/tracking.py | Đọc webcam, lật gương điểm mốc, làm mượt hàm mũ, bỏ điểm mốc kém tin cậy. |
-| Ánh xạ chuyển động | motion/kinematics.py, mapping.py | Góc xương bằng atan2, giới hạn góc khuỷu và độ nghiêng thân, giữ góc cũ khi mất dữ liệu ngắn, động học thuận, động học nghịch cho điều khiển bằng chuột. |
-| Biến dạng và tổng hợp | warping/, compositing/ | Biến đổi affine quanh điểm neo chỉ trong hộp bao ảnh con, hòa trộn alpha theo thứ tự lớp. Có thêm bản ánh xạ ngược viết tay để đối chiếu với warpAffine. |
-| Trò chơi và hiển thị | games/, ui/studio.py, ui/playback.py, ui/display.py, app/stage.py, main.py | Hai trò chơi, vòng lặp thời gian thực, ba nguồn điều khiển (chuột, động tác mẫu, webcam) và người chơi tự động để kiểm thử. |
+| Nhập liệu và tiền xử lý | character/, editor/ | Đọc ảnh, đổi kích thước giữ tỷ lệ, chia nền sáng, lọc trung vị có bảo vệ nét, tách nền bằng Otsu và đổ nước, vẽ nhân vật và tô hoặc xóa mặt nạ bằng chuột. |
+| Phân vùng và dựng xương | rigging/image_pose.py, mask_pose.py, skeleton.py, body_parts.py, part_masks.py | Gợi ý 15 khớp bằng mô hình hoặc hình dạng mặt nạ, cây xương 10 xương, cắt 10 ảnh con có vùng chồng lấn và biên mềm. |
+| Theo dõi chuyển động | motion/webcam_tracking.py, webcam.py | Đọc webcam, lật gương điểm mốc, làm mượt hàm mũ, bỏ điểm mốc kém tin cậy. |
+| Ánh xạ chuyển động | motion/kinematics.py, pose_mapping.py | Góc xương bằng atan2, giới hạn góc khuỷu và độ nghiêng thân, giữ góc cũ khi mất dữ liệu ngắn, động học thuận, động học nghịch cho điều khiển bằng chuột. |
+| Biến dạng và tổng hợp | rendering/affine.py, interpolation.py, compositor.py | Biến đổi affine quanh điểm neo chỉ trong hộp bao ảnh con, hòa trộn alpha theo thứ tự lớp. Có thêm bản ánh xạ ngược viết tay để đối chiếu với warpAffine. |
+| Trò chơi và hiển thị | games/, stage/, ui/, main.py | Hai trò chơi, vòng lặp thời gian thực, ba nguồn điều khiển (chuột, động tác mẫu, webcam) và người chơi tự động để kiểm thử. |
 
 ### 4.1.2. Dữ liệu và chỉ số đánh giá
 
-Các thực nghiệm định lượng ban đầu trong mục 4.2 dùng **nhân vật mẫu do mã nguồn tự vẽ** (ảnh 400 × 500 điểm ảnh, áo trắng trên giấy trắng, đủ 15 khớp) vì có đáp án chuẩn để chấm điểm. Ảnh chụp giấy được **mô phỏng** bằng bóng đổ chéo cộng nhiễu Gaussian có độ lệch chuẩn 8 mức xám. Nét bút chì nhạt được mô phỏng bằng mực màu xám 110/255. Điểm mốc webcam trong thực nghiệm làm mượt cũng là **dữ liệu mô phỏng**. Các chỉ số gồm IoU giữa mặt nạ và đáp án (1,0 là trùng khớp), sai số vị trí tính bằng điểm ảnh, phương sai của ảnh Laplacian làm thước đo độ sắc nét, và thời gian xử lý một khung hình. Lần đo ngày 20/12/2026 dùng Windows, Python 3.12.10, NumPy 2.5.4 và OpenCV 5.0.0. Chạy `python -m tools.run_experiments` và `python -m tools.run_mask_and_collision_checks` để lặp lại. Xem [số liệu](../experiments/ket_qua_tong_hop.json) và [minh chứng KT01, KT02, KT08](../experiments/2026-12-20/mask_and_collision/ket_qua.md).
+Các thực nghiệm định lượng ban đầu trong mục 4.2 dùng **nhân vật mẫu do mã nguồn tự vẽ** (ảnh 400 × 500 điểm ảnh, áo trắng trên giấy trắng, đủ 15 khớp) vì có đáp án chuẩn để chấm điểm. Ảnh chụp giấy được **mô phỏng** bằng bóng đổ chéo cộng nhiễu Gaussian có độ lệch chuẩn 8 mức xám. Nét bút chì nhạt được mô phỏng bằng mực màu xám 110/255. Điểm mốc webcam trong thực nghiệm làm mượt cũng là **dữ liệu mô phỏng**. Các chỉ số gồm IoU giữa mặt nạ và đáp án (1,0 là trùng khớp), sai số vị trí tính bằng điểm ảnh, phương sai của ảnh Laplacian làm thước đo độ sắc nét, và thời gian xử lý một khung hình. Lần đo ngày 20/12/2026 dùng Windows, Python 3.12.10, NumPy 2.5.4 và OpenCV 5.0.0. Chạy `python -m tools.experiments.benchmark` và `python -m tools.experiments.mask_and_collision` để lặp lại. Xem [số liệu](../experiments/ket_qua_tong_hop.json) và [minh chứng KT01, KT02, KT08](../experiments/2026-12-20/mask_and_collision/ket_qua.md).
 
 ## 4.2. Kết quả thực nghiệm
 
@@ -706,6 +779,8 @@ Không thấy điểm hở nền trong vùng đo tại khuỷu với bốn mức
 
 **Hình 4.3. Khuỷu tay phải gập 90° với overlap bằng 0, 3, 6 và 10 điểm ảnh**
 
+Xem thêm [10 mặt nạ bộ phận, cẳng tay trước và sau xoay, biên khuỷu và chuỗi tọa độ](../experiments/2026-12-22/motion_details/ket_qua.md).
+
 ### 4.2.4. Làm mượt và xử lý mất điểm mốc (KT05)
 
 Do chưa thu được dữ liệu từ webcam thật, phần này dùng điểm mốc mô phỏng. Một điểm đứng yên với nhiễu Gaussian độ lệch chuẩn 0,01 (tương đương 6,4 điểm ảnh trên khung hình rộng 640) được làm mượt với các hệ số alpha khác nhau. Độ trễ đo bằng số khung hình để đạt 90% bước nhảy 64 điểm ảnh.
@@ -744,6 +819,14 @@ Gán tọa độ (0, 0) khi mất dữ liệu kéo cẳng tay về góc ảnh. C
 
 Khi điểm tin cậy trung bình của 12 mốc dưới 0,24 hoặc một trong bốn mốc vai và hông dưới 0,15, ứng dụng thử đầu vào tiếp theo hoặc chuyển sang nhánh hình học. Các điểm có điểm tin cậy dưới 0,32 hoặc phải dời vào vùng mặt nạ được tô cam. Đây là ngưỡng thực nghiệm. Trong [lần kiểm tra bổ sung](../experiments/2026-12-20/editor_and_webcam/ket_qua.md), hệ thống tạo đủ 15 vị trí trên ảnh minh họa WebP 474 × 474 điểm ảnh và đánh dấu một cổ tay cần xem lại. Chưa có tọa độ chuẩn cho ảnh này. Sai số và thời gian đo ở nhánh hình học không dùng để đánh giá RTMPose.
 
+**Cách đưa ảnh vào mạng.** Với hộp bao (x, y, w, h), tỉ lệ là `s = min(192/w, 256/h) / 1,25`. Độ dời là `b = (96, 128) − s × (x + w/2, y + h/2)`. Tọa độ đầu vào mạng bằng `s × p + b`. Sau khi chuyển BGR thành RGB, từng kênh trừ trung bình (123,675 · 116,28 · 103,53) và chia cho độ lệch chuẩn (58,395 · 57,12 · 57,375). Mảng `float32` có dạng (1, 3, 256, 192).
+
+**Giải mã SimCC.** Với mỗi mốc, mạng trả 384 giá trị trên trục ngang và 512 giá trị trên trục dọc. Ứng dụng lấy chỉ số lớn nhất ở từng trục, chia 2 rồi trừ độ dời b và chia cho s. Điểm dùng để sàng lọc là giá trị nhỏ hơn của hai cực đại. Điểm này không phải xác suất khớp đúng. Hệ thống kiểm tra cả hình học trước khi nhận kết quả.
+
+**Vì sao phải xử lý hình đầu to?** Trên hình có tai hoặc găng tay, hàng nhìn rộng nhất có thể cắt qua đầu hay tay áo. Cách cũ lấy vùng hẹp xuống tới 58% chiều cao nên có lúc chọn bụng làm cổ. Bản sửa lấy trung vị bề rộng 30% phần trên, ước lượng trục đầu, đo dải pixel liên tục qua trục ấy từ 30% đến dưới 50% chiều cao. Phần đầu của bản phân tích lần lượt được thử với chiều cao bằng 35% và 43% phần còn lại. Một lượt thử khác dịch đường cắt lên khoảng 3% chiều cao. Nếu các phương án chưa hợp lệ, chương trình thử ảnh có tỷ lệ gốc. Các phép thu này giữ nguyên ảnh nguồn dùng để hiển thị.
+
+**Sàng lọc sai khớp.** Dự đoán có một đoạn tay dài quá ba lần đoạn còn lại bị loại. Nếu hông và cổ chân cùng bên có điểm từ 0,15, chân có hình chiếu gần thẳng đứng và đầu gối nằm ngoài khoảng giữa 12% đến 88% chiều cao chân, chương trình thử đặt gối ở trung điểm rồi đánh dấu để chỉnh. Điều kiện gần thẳng đứng yêu cầu độ cao chân trên 15% chiều cao hộp và độ lệch ngang dưới 35% độ cao chân. Mốc ngoài mặt nạ chỉ được kéo về điểm gần nhất trong bán kính 12% chiều cao hộp. Các tham số này được thử trên hình mẫu chính diện. Cần kiểm tra lại với dáng ngồi, giơ gối và chi bị che.
+
 ### 4.2.6. Hiệu năng
 
 <a id="bang-47"></a>
@@ -762,13 +845,13 @@ Biến dạng và hòa trộn từng ảnh con trên toàn khung mất trung bì
 
 ### 4.2.7. Hai trò chơi
 
-Bot đập trúng 131 mục tiêu trong 600 khung hình. Ở trò vượt chướng ngại vật, bot né 14 vật và chạm 2 lần trong 900 khung hình. Các con số này kiểm tra vòng lặp, chưa phản ánh khả năng của người chơi thật.
+Sau khi dùng alpha của bàn tay, [lần chạy ngày 22/12/2026](../experiments/2026-12-22/gameplay/ket_qua.md) ghi nhận bot đập trúng 153 mục tiêu trong 600 khung hình. Ở trò vượt chướng ngại vật, bot né 14 vật và chạm 2 lần trong 900 khung hình. Các con số này kiểm tra vòng lặp, chưa phản ánh khả năng của người chơi thật.
 
 Ở KT08, cùng một vật cản rơi qua thân nhân vật. Đứng yên ghi nhận một va chạm và không có điểm né. Giữ phím phải 20 khung làm mép trái vùng tương tác dịch từ 350 đến 510 px, kết quả là một điểm né và không va chạm. Một vật thử rộng 4 px đi trong khe chân không bị tính là chạm. Xem [ảnh đối chiếu](../experiments/2026-12-20/mask_and_collision/va_cham_va_ne.png).
 
 <a id="hinh-44"></a>
 
-![Hình 4.4. Màn hình trò chơi đập chuột (trái) và vượt chướng ngại vật (phải)](../experiments/2026-12-20/gameplay/man_hinh_game.png)
+![Hình 4.4. Màn hình trò chơi đập chuột (trái) và vượt chướng ngại vật (phải)](../experiments/2026-12-22/gameplay/man_hinh_game.png)
 
 **Hình 4.4. Màn hình trò chơi đập chuột (trái) và vượt chướng ngại vật (phải)**
 
@@ -776,15 +859,98 @@ Bot đập trúng 131 mục tiêu trong 600 khung hình. Ở trò vượt chư�
 
 Chưa có kết quả đo từ webcam hay ảnh chụp giấy thật. Cần kiểm tra độ rung cổ tay, độ trễ, tỷ lệ mất mốc và hiệu năng toàn hệ thống với webcam. Cần thử tách nền và gợi ý khớp trên ít nhất năm hình vẽ tay hoặc ảnh chụp thật.
 
+<a id="kiem-tra-mo-hinh"></a>
+
+### 4.2.9. Kiểm tra nguồn trọng số và sai số khớp trên mẫu
+
+**Thông tin lần đo.** Ngày 22/12/2026, kiểm tra tự động CN03–CN05 bằng Python 3.12.10, NumPy 2.5.4, OpenCV 5.1.0, ONNX Runtime 1.32.0 và MediaPipe 1.5.0 trên CPU. Đối chiếu Chương 5 trang 56–57, Chương 6 trang 4–8 và Chương 7 trang 70–74. Tiêu chí đầu tiên là mô hình chạy được, không đổi bên và có đủ mốc cần dùng. Để phát hiện lỗi tái xuất hiện trên năm dáng Mochi, [kiểm thử hồi quy](../../tests/rigging/test_image_pose.py) đặt mốc trung bình dưới 20 px và lớn nhất dưới 45 px sau khi khảo sát. Đây là ngưỡng thử cho bộ mẫu này. Các mốc trên ảnh người được báo cáo riêng theo độ lệch so với dữ liệu Google.
+
+**Câu hỏi đánh giá.** Đúng tệp, chạy được mạng và dự đoán đúng vị trí là ba điều kiện riêng. Ngày 22/12/2026, nhóm đối chiếu byte với gói phát hành tải lại trực tiếp từ [OpenMMLab](#tl-10) và [Google](#tl-9). Cả hai tệp trùng khớp. Mã SHA-256 được tính trên đúng tệp đưa vào suy luận. Với RTMPose, dùng tệp ONNX đã giải nén.
+
+| Mô hình | Kích thước | SHA-256 |
+| --- | ---: | --- |
+| RTMPose-M Body7, 256 × 192 theo cao × rộng | 54.330.655 byte | `5c0a4bf67953e6d2ac43ce15e77dc9d5d354ae18430a47d2c5963a7bc5683e3c` |
+| MediaPipe Pose Landmarker Lite, float16 v1 | 5.777.746 byte | `59929e1d1ee95287735ddd833b19cf4ac46d29bc7afddbbf6753c459690d574a` |
+
+[Trình nạp](../../src/model_files.py) từ chối tệp sai mã trước khi tạo bộ suy luận. [Công cụ đo](../../tools/experiments/pose_models.py) lấy mốc tham chiếu từ `REST_JOINTS` cho hình áo trắng và `MOCHI_JOINTS` cho Mochi. Các tư thế bổ sung dùng `Skeleton.pose` để tính tọa độ đích trước khi kết xuất ảnh và nhận diện lại. Phép thử đưa PNG Mochi vào như ảnh người dùng mở, tránh lấy khớp từ chế độ mẫu để tự so với chính nó.
+
+Với mỗi khớp i, độ lệch `dᵢ = √((xᵢ − xᵢ*)² + (yᵢ − yᵢ*)²)`. Dấu `*` chỉ vị trí tham chiếu. Trung bình bằng tổng dᵢ chia số khớp, đơn vị px. Bảng 4.9 đo toàn bộ 15 khớp sau xử lý trên ảnh 400 × 500. Các điểm đầu, cổ, hông giữa là kết quả suy ra. Giá trị trước sửa dùng mã nhận khớp ở `ec3c46d` cùng bộ ảnh và trọng số.
+
+<a id="bang-49"></a>
+
+**Bảng 4.9. Sai số khớp trước và sau khi sửa, đơn vị px**
+
+| Ảnh | Nguồn trước → sau | Trung bình trước | Trung bình sau | Lớn nhất trước → sau | Điểm lệch nhất sau sửa |
+| --- | --- | ---: | ---: | ---: | --- |
+| Áo trắng, ảnh sạch | Mặt nạ → Mặt nạ | 1,28 | 1,28 | 2,75 → 2,75 | Khuỷu trái ảnh |
+| Áo trắng, có bóng | Mặt nạ → Mặt nạ | 1,28 | 1,28 | 2,75 → 2,75 | Khuỷu trái ảnh |
+| Áo trắng, nét chì | Mặt nạ → Mặt nạ | 1,28 | 1,28 | 2,75 → 2,75 | Khuỷu trái ảnh |
+| Mochi nhập PNG | RTMPose → RTMPose | 14,15 | 11,83 | 20,01 → 25,17 | Đỉnh đầu |
+| Gập tay bên phải ảnh | Khung mẫu → RTMPose | 66,31 | 12,02 | 105,60 → 26,68 | Cổ tay bên phải ảnh |
+| Hạ một cẳng tay | RTMPose → RTMPose | 24,20 | 13,33 | 119,02 → 25,01 | Đỉnh đầu |
+| Hai tay chếch xuống | RTMPose → RTMPose | 10,12 | 10,12 | 25,00 → 25,00 | Đỉnh đầu |
+| Hai tay thả dọc thân | Khung mẫu → RTMPose | 82,19 | 10,32 | 206,07 → 22,36 | Đỉnh đầu |
+
+<a id="hinh-45"></a>
+
+![Đối chiếu tám hình. Vòng xanh là tham chiếu, chấm cam là kết quả.](../experiments/2026-12-22/pose_models/khop.png)
+
+**Hình 4.5.** Đọc từ trái sang phải, hàng trên rồi hàng dưới theo thứ tự Bảng 4.9. Vòng xanh là khớp tham chiếu, chấm cam là gợi ý. Trong ảnh so sánh này, màu cam biểu thị tất cả dự đoán. Trên màn hình biên tập, màu cam chỉ những mốc được cảnh báo.
+
+Sai số trung bình của năm tư thế Mochi giảm từ 39,39 xuống 11,52 px. Phần cải thiện lớn nhất đến từ hai dáng trước đây rơi về khung dang tay. Trên PNG gốc, sai số trung bình giảm nhưng sai số lớn nhất tăng 5,16 px tại phần đầu. Vị trí đỉnh đầu của mẫu do người vẽ chọn khác với đỉnh đường bao theo cột giữa. Mẫu gập tay vẫn có cổ tay lệch 26,68 px dù chưa bị gắn cờ. Khi khớp gần mặt hoặc tay áo, cần xem cả vai, khuỷu và cổ tay trước khi xác nhận.
+
+Các mẫu này cùng một số ít hình gốc và được dùng để hiệu chỉnh thuật toán. Số đo thể hiện kết quả trên chính bộ mẫu, chưa cho biết độ chính xác trên tập tranh độc lập. Ba hàng đầu đi qua nhánh mặt nạ nên không thể dùng làm kết quả của riêng RTMPose.
+
+<a id="bang-410"></a>
+
+**Bảng 4.10. Đối chiếu với mẫu kiểm thử MediaPipe trên ảnh người 1.000 × 667 px**
+
+| Nhóm mốc | Số điểm đủ điều kiện | Trung bình | Lớn nhất | Vị trí lệch nhất |
+| --- | ---: | ---: | ---: | --- |
+| Xương xem trước | 17/17 | 5,92 px | 13,97 px | Mũi chân trái người |
+| Điều khiển | 12/12 | 5,34 px | 10,74 px | Cổ chân trái người |
+
+[Ảnh và tọa độ đối chiếu của Google](#tl-11) được đọc vào bộ nhớ. Hai phía cùng đổi hoành độ thành `1 − x` rồi nhân kích thước ảnh trước khi đo. Cổ tay phải lệch 3,01 px và cổ tay trái lệch 3,44 px. Hai nhóm mốc chồng nhau, 12 mốc điều khiển thuộc 17 mốc xem trước. Tọa độ kiểm thử do dự án MediaPipe cung cấp là mốc so sánh giữa các kết quả phần mềm, không phải nhãn giải phẫu đo bằng thiết bị. Phép thử chỉ dùng một ảnh, chưa đo được chuyển động, độ trễ hoặc tỉ lệ mất dấu do che khuất.
+
+[Chi tiết sai số từng điểm, phiên bản và mã băm](../experiments/2026-12-22/pose_models/sai_so.json) · [Cách tái hiện](huong_dan_ma_nguon.md#cong-cu).
+
 ## 4.3. Giao diện và hướng dẫn sử dụng
 
 Cài các thư viện và chạy `python -m tools.download_models` một lần. Mở `python main.py` hoặc nhấp đúp `SketchMotion.cmd` trên Windows. Người dùng có thể vẽ bằng bảng màu, mở tệp, thả ảnh vào cửa sổ hoặc bấm vào hình mèo Mochi để thử mẫu. Bảng công cụ bên phải thay đổi theo bước xử lý. Dòng cuối cửa sổ hiển thị kích thước vùng làm việc và phím tắt. Ảnh giấy có bóng được lọc trước khi tính mặt nạ. Khi vùng biên ảnh gần như trắng, các điểm có chênh lệch kênh màu lớn hơn 42 mức xám được bổ sung vào vùng nét để giữ các màu sáng.
 
-![Màn hình chọn nhân vật](../experiments/2026-12-20/editor_and_webcam/welcome.png)
+![Màn hình chọn nhân vật](../experiments/2026-12-22/character_editor/welcome.png)
 
 Dùng Tab để đối chiếu ảnh gốc và mặt nạ. Chuột trái dùng công cụ đang chọn, chuột phải xóa nhanh. Nhấn Z để hoàn tác hoặc Y để làm lại. Chọn **Tự nhận khớp**, kiểm tra các điểm cam, kéo khớp để sửa rồi xác nhận. Mochi dùng bộ khớp và mười lớp vẽ có sẵn. Khi mặt nạ mẫu thay đổi, ứng dụng cắt lại các phần từ ảnh.
 
 Trên sân khấu, phím 1, 2, 3 lần lượt mở xem thử, đập chuột và né vật cản. Tab chuyển nguồn điều khiển. Khi chọn Webcam, ảnh lật gương và khung xương xuất hiện ở góc trên bên phải, ngoài vùng trò chơi. Các mốc trên ảnh lấy từ cùng khung hình trước khi làm mượt. Những điểm có độ tin cậy dưới 0,5 hoặc nằm ngoài khung được bỏ qua cùng đoạn xương liên quan. Khi dùng chuột, phím mũi tên trái và phải di chuyển nhân vật. Có ba phông nền gồm thung lũng ban ngày, hoàng hôn và đêm trăng. Phím cách tạm dừng, Backspace quay lại chỉnh khớp, F1 mở trợ giúp. Nút **Trang chủ** trên thanh trên cùng hoặc phím Home đưa người dùng về màn hình chọn nhân vật. Khi tạm dừng, người dùng có thể chọn **Trang chủ** hoặc **Tiếp tục** ngay trong hộp thoại. Xem [hướng dẫn xuất dữ liệu](../../README.md) và [ảnh các bước](../experiments/2026-12-20/editor_and_webcam/ket_qua.md).
+
+Ở sân khấu, nhấn **Ctrl+S** để lưu một bản `.sketchmotion` trong `outputs/characters/`. Phím **L** trên màn hình đầu cho phép mở lại ảnh gốc, mặt nạ, khớp và phông nền. Không lưu video hoặc tự khởi động lại webcam. [Minh chứng giao diện và cách kiểm tra](../experiments/2026-12-22/character_editor/ket_qua.md).
+
+Khi sửa khớp, Tab chọn lần lượt với các mốc cảnh báo xếp trước. Mũi tên dịch 1 px. Giữ Shift để dịch 5 px. Z và Y hoàn tác hoặc làm lại một lần kéo, dịch hoặc đặt lại. Quay lại mặt nạ giữ những điểm đã chỉnh vẫn nằm trong vùng nhân vật. Khi chọn lại sân khấu, ứng dụng cắt lại các lớp theo dữ liệu đã xác nhận.
+
+<a id="hinh-46"></a>
+
+![Khung webcam lật gương và xương mô phỏng ở góc trên bên phải](../experiments/2026-12-22/character_editor/webcam_simulated.png)
+
+**Hình 4.6.** Ảnh xem trước và điểm mốc mô phỏng trên giao diện. Khung 264 × 166 nằm ngoài vùng sân khấu nên không che mục tiêu trò chơi. Ảnh này minh họa bố cục và cách nối mốc. Phép đo MediaPipe trên ảnh người được trình bày riêng ở Bảng 4.10.
+
+### 4.3.1. Tổ chức phiên làm việc
+
+Nguồn ảnh có thể là bản vẽ trong ứng dụng, ảnh đã có, mẫu Mochi hoặc tệp lưu. `Project` tách riêng gợi ý ban đầu và tọa độ đã chỉnh. Mở lại nhân vật cho phép khôi phục phông và sửa tiếp. Điểm số, khung webcam, thời gian chơi và nguồn điều khiển không được ghi vào tệp. Đổi chế độ hoặc dựng lại sân khấu bắt đầu lượt chơi mới. Về trang chủ kết thúc phiên hiện tại. Người dùng cần lưu trước nếu muốn giữ thay đổi.
+
+Dữ liệu nhân vật lưu bằng JSON UTF-8 phiên bản `SketchMotion/1`. Ảnh gốc và mặt nạ được mã hóa PNG rồi chuyển sang Base64. Trước khi dựng lại, chương trình kiểm tra định dạng, số kênh, miền ảnh, bảng 15 khớp và sự hợp lệ của hai đầu mỗi xương. Tệp quá 128 MiB hoặc ảnh vượt 50 triệu pixel bị từ chối. Khi lưu, tệp tạm được đổi tên sau khi ghi xong. Người dùng có thể xuất riêng ảnh và tọa độ để phân tích theo [cấu trúc sáu tệp bàn giao](huong_dan_ma_nguon.md#luu).
+
+### 4.3.2. Xử lý mất tín hiệu và giới hạn tính điểm
+
+| Tình huống | Cách xử lý | Kiểm tra |
+| --- | --- | --- |
+| Ảnh rỗng, toàn trong suốt hoặc mặt nạ quá nhỏ | Yêu cầu chọn lại hoặc tô đủ vùng nhân vật. | [Kiểm thử màn hình](../../tests/editor/test_character_screens.py) và [nhận khớp](../../tests/rigging/test_image_pose.py) |
+| Thiếu RTMPose hoặc suy luận không đạt | Dùng hình học, sau đó khung mẫu nếu cần. Màn hình hiện nguồn gợi ý. | [Kiểm thử ảnh tĩnh](../../tests/rigging/test_image_pose.py) |
+| Tệp MediaPipe hỏng | Từ chối trước khi mở thiết bị. Trên sân khấu quay về chuột. | [Kiểm thử nguồn webcam](../../tests/stage/test_webcam_preview.py) |
+| Điểm nằm ngoài ảnh hoặc độ hiện diện hay khả năng quan sát dưới 0,5 | Loại khỏi xem trước và làm mượt, quên trạng thái lọc của mốc đó. Giữ hướng xương tối đa 10 lượt để hình bớt giật. | [Mất cổ tay](../../tests/motion/test_missing_wrist.py) |
+| Mất vai, khuỷu hoặc cổ tay một bên | Bỏ chấm điểm cho tay đó ngay, dù hình hiển thị còn giữ góc cũ. Bên còn đủ dữ liệu vẫn được xét. | [Ánh xạ](../../tests/motion/test_pose_mapping.py) |
+| Thiếu ít nhất một hông trong trò né | Vẫn cập nhật ảnh và báo người chơi trở lại khung. Giữ nguyên số bước, vị trí vật, điểm và số lần va chạm. Khi thấy đủ hông thì tiếp tục. | [Kiểm thử mất và nhận lại hông](../../tests/stage/test_webcam_preview.py) |
+| Không thu được ảnh 30 lần liên tiếp hoặc gặp lỗi nguồn | Đóng thiết bị và chuyển về chuột. Có thể chọn lại Webcam. Nhận được ảnh nhưng không thấy người là tình huống riêng, không tự đóng thiết bị. | [Kiểm thử phục hồi](../../tests/stage/test_webcam_preview.py) |
 
 ## 4.4. Tổng hợp theo yêu cầu chức năng
 
@@ -796,14 +962,44 @@ Trên sân khấu, phím 1, 2, 3 lần lượt mở xem thử, đập chuột v�
 |----|----|----|
 | CN01 | Đã cài đặt | Vẽ bằng chuột và nạp ảnh được kiểm thử bằng sự kiện giả lập. Chưa thử với ảnh chụp giấy thật. |
 | CN02 | Đạt | KT01 và KT02 trên dữ liệu mẫu (mục 4.2.1). |
-| CN03 | Đạt | KT03 và KT06 (mục 4.2.3), gợi ý khớp (mục 4.2.5), kéo thả khớp kiểm thử bằng sự kiện giả lập. |
-| CN04 | Đã cài đặt, chưa kiểm chứng | Mã đọc webcam bằng MediaPipe đã viết theo tài liệu [\[9\]](#tl-9) và đã chạy mô hình thật với khung hình giả lập. Chưa kiểm tra trên thiết bị thật. |
+| CN03 | Đạt | KT03 và KT06 (mục 4.2.3), gợi ý khớp (mục 4.2.5 và Bảng 4.9), kéo thả khớp kiểm thử bằng sự kiện giả lập. |
+| CN04 | Đã chạy mô hình trên mẫu | Nhận đủ 17 mốc xem trước và 12 mốc điều khiển trên ảnh người của Google (Bảng 4.10). Chưa đo với thiết bị thật. |
 | CN05 | Đạt trên dữ liệu mô phỏng | KT04 và KT05 (mục 4.2.2 và 4.2.4). |
 | CN06 | Đạt về xử lý ảnh | 8,1 ms mỗi khung hình (mục 4.2.6). Chưa đo toàn hệ thống với webcam. |
 | CN07 | Đạt | KT07 và chạy tích hợp (mục 4.2.7). |
 | CN08 | Đạt | KT08 và chạy tích hợp (mục 4.2.7). |
 
-Toàn bộ 103 kiểm thử tự động của dự án đều đạt trên máy có đủ mô hình (`python -m pytest tests -q`). Các hạn chế chính còn lại là chưa kiểm chứng với webcam và hình vẽ tay thật, như đã nêu ở mục 4.2.8.
+Cả 133 kiểm thử tự động ngày 22/12/2026 đều đạt trên máy có đủ mô hình (`python -m pytest tests -q`). Các hạn chế chính còn lại là chưa kiểm chứng với webcam và hình vẽ tay thật, như đã nêu ở mục 4.2.8.
+
+<a id="ban-giao"></a>
+
+## 4.5. Tái hiện kết quả và bàn giao
+
+### 4.5.1. Trình tự kiểm tra
+
+| Lệnh từ gốc dự án | Nội dung cần xác nhận | Kết quả ghi nhận ngày 22/12/2026 |
+| --- | --- | --- |
+| `python -m tools.download_models` | Gói đúng phiên bản và mã băm | Hai tệp tại máy trùng từng byte với bản tải lại. |
+| `python main.py --check-models` | Khởi tạo riêng từng mô hình, không yêu cầu thiết bị | 15 khớp trên ảnh Mochi và không phát hiện người trên ảnh đen. |
+| `python -m tools.experiments.pose_models --reference` | Tám ảnh nhân vật và ảnh người công khai | [Ảnh đối chiếu](../experiments/2026-12-22/pose_models/khop.png), [số đo](../experiments/2026-12-22/pose_models/sai_so.json). Chỉ tùy chọn `--reference` cần mạng để lấy mẫu Google. |
+| `python -m pytest -q` | Ca tính toán, giao diện giả lập và kiểm tra mô hình có điều kiện | 133 đạt với trọng số. Bản sao không có trọng số đạt 130 ca, bỏ qua 2 ca RTMPose và 1 ca MediaPipe. |
+| `python -m tools.build_windows` | Đóng gói từ môi trường riêng có PyInstaller 6.22.3 | EXE kiểm tra được cả hai mô hình, xuất khung thử ở cả ba chế độ. Đã thử giải nén vào đường dẫn tiếng Việt, xuất dữ liệu và khởi động sân khấu với SDL giả lập. |
+
+Bản chạy Windows được thử với Python 3.12.10, NumPy 2.5.5, OpenCV contrib 5.1.0.95, PyGame 2.6.1, ONNX Runtime 1.32.0 và MediaPipe 1.5.0 trong môi trường đóng gói. Có thể dựng lại theo [hướng dẫn từng bước](huong_dan_ma_nguon.md#dong-goi). Thư viện dựng lại đồ họa `resvg-py` và trình đóng gói PyInstaller chỉ cần cho phần công cụ tương ứng.
+
+### 4.5.2. Đối chiếu theo nhóm thực hiện
+
+| Thành viên | Sản phẩm chính | Ca và minh chứng |
+| --- | --- | --- |
+| [Nguyễn Quang Vinh](../../tasks/01_Nguyen_Quang_Vinh.md) · 24110385 | Nhập hình, lọc ảnh, tạo và sửa mặt nạ, giao diện, né vật cản. | [KT01, KT02, KT08](../experiments/2026-12-20/mask_and_collision/ket_qua.md), [lưu và mở nhân vật](../experiments/2026-12-22/character_editor/ket_qua.md). |
+| [Nguyễn Minh Huân](../../tasks/02_Nguyen_Minh_Huan.md) · 24110220 | Thu nhận tư thế, làm mượt, ánh xạ, xoay và nội suy. | [KT04](../experiments/2026-12-20/arm_rotation/ket_qua.md), [KT05 mô phỏng](../experiments/2026-12-20/wrist_tracking/ket_qua.md), [đối chiếu MediaPipe](#bang-410). |
+| [Ung Văn Trí](../../tasks/03_Ung_Van_Tri.md) · 24110361 | Gợi ý khớp, dựng xương, phân vùng, ghép ảnh và đập chuột. | [KT03, KT06](../experiments/2026-12-22/motion_details/ket_qua.md), [KT07](../../tests/games/test_whack_a_mole.py), [khớp ảnh](#bang-49). |
+
+### 4.5.3. Việc cần xác nhận trước khi đánh giá trên người dùng
+
+1. **Webcam vật lý.** Chọn nguồn Webcam, đứng cách máy đủ thấy hai bên hông và cổ tay. Giơ lần lượt từng tay, giữ tay yên, che cổ tay và bước ra ngoài. Đối chiếu đúng bên, mốc biến mất, trò chơi không cộng điểm giả và phục hồi khi quay lại. Đo thời gian toàn vòng lặp riêng với thời gian dựng ảnh ở Bảng 4.7.
+2. **Hình vẽ trên giấy.** Chuẩn bị tối thiểu năm hình vẽ tay hoặc ảnh chụp thật. Thử ánh sáng đều và có bóng. So bật, tắt lọc trên cùng hình. Vẽ mặt nạ tham chiếu và đánh dấu khớp độc lập để đo IoU và sai số. Ghi cả số khớp người dùng phải chỉnh.
+3. **Tham số thử.** Nhóm cần xác nhận ngưỡng nhận khớp trên hình khác, hệ số lọc, vùng chồng lấn và luật chấm điểm với người chơi. Tham số trong mã mô tả bản chạy ngày 22/12/2026. Không suy rộng kết quả của bot hoặc tốc độ dựng hình thành số liệu sử dụng thực tế.
 
 <a id="phan-5"></a>
 
@@ -815,7 +1011,7 @@ SketchMotion chuyển hình vẽ tĩnh thành nhân vật 2D có thể hiệu ch
 
 ## 5.2. Hạn chế
 
-- Các thực nghiệm dùng nhân vật mẫu tự vẽ và dữ liệu mô phỏng; chưa có số liệu từ webcam và hình vẽ tay thật (mục 4.2.8). Bộ đọc webcam mới được kiểm tra với khung hình giả lập.
+- Đã chạy mô hình trên một ảnh người công khai và các hình mẫu do chương trình tạo. Chưa có số liệu từ webcam vật lý, tập tranh độc lập hoặc ảnh giấy chụp thật (mục 4.2.8).
 
 - Nhánh mặt nạ phù hợp nhất với nhân vật nhìn chính diện, đối xứng và dang tay. RTMPose có thể bỏ sót hoặc đặt sai điểm trên tranh cách điệu, nhất là khi chi bị che hoặc dính vào thân.
 
@@ -823,7 +1019,7 @@ SketchMotion chuyển hình vẽ tĩnh thành nhân vật 2D có thể hiệu ch
 
 - Hiệu chỉnh ánh sáng có thể làm giảm độ chính xác với nét chì nhạt khi bóng nhẹ.
 
-- Vùng chồng lấn cố định cho mọi khớp là một thỏa hiệp; ở khớp gập mạnh vẫn có thể thấy mép ghép.
+- Vùng chồng lấn cố định có thể để lộ mép ghép ở khớp gập mạnh.
 
 - Kết quả của người chơi tự động không thay thế thử nghiệm với người chơi thật.
 
@@ -837,9 +1033,11 @@ SketchMotion chuyển hình vẽ tĩnh thành nhân vật 2D có thể hiệu ch
 
 - Dùng bộ lọc thích ứng tốc độ (như bộ lọc One Euro) thay cho làm mượt hàm mũ cố định để giảm đồng thời độ rung và độ trễ.
 
-- Mở rộng gợi ý khớp cho các tư thế và dáng nhân vật khác, và cho phép lưu hoặc nạp nhân vật đã dựng xương.
+- Mở rộng gợi ý khớp cho các tư thế và dáng nhân vật khác.
 
 - Bổ sung thêm trò chơi và đánh giá khả năng sử dụng với người chơi thật.
+
+<a id="tai-lieu"></a>
 
 # TÀI LIỆU THAM KHẢO
 
@@ -878,3 +1076,11 @@ SketchMotion chuyển hình vẽ tĩnh thành nhân vật 2D có thể hiệu ch
 <a id="tl-9"></a>
 
 \[9\] Google AI Edge. [*Pose landmark detection guide for Python*](https://developers.google.com/edge/mediapipe/solutions/vision/pose_landmarker/python). Tài liệu về tác vụ MediaPipe Pose Landmarker, tệp mô hình và hàm detect_for_video.
+
+<a id="tl-10"></a>
+
+\[10\] OpenMMLab. [RTMPose, bảng mô hình Body7 và liên kết ONNX](https://github.com/open-mmlab/mmpose/blob/main/projects/rtmpose/README.md) và [ví dụ ONNX Runtime](https://github.com/open-mmlab/mmpose/blob/main/projects/rtmpose/examples/onnxruntime/main.py). Tham số triển khai được đối chiếu trực tiếp với `pipeline.json` trong gói tải về.
+
+<a id="tl-11"></a>
+
+\[11\] Google AI Edge. [Kiểm thử Pose Landmarker trong MediaPipe](https://github.com/google-ai-edge/mediapipe/blob/master/mediapipe/tasks/python/test/vision/pose_landmarker_test.py). Mẫu [pose.jpg](https://storage.googleapis.com/mediapipe-assets/pose.jpg) và [tọa độ tham chiếu](https://storage.googleapis.com/mediapipe-assets/pose_landmarks.pbtxt) dùng ở Bảng 4.10.

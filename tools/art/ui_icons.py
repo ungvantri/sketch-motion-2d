@@ -1,4 +1,4 @@
-"""Nét biểu tượng 24 × 24. tools.make_art dựng PNG cho PyGame."""
+"""Nét biểu tượng 24 × 24. tools.art.generate dựng PNG cho PyGame."""
 
 PATHS = {
     "folder": "M2 17V5Q2 3.5 4 3.5H9L12 6H19Q21 6 21 8V10 M2 18L5 10H23L20 19Q19.5 20 18 20H4Q1.5 20 2 18Z",

@@ -5,7 +5,7 @@
 | Ca kiểm tra | KT04, kiểm thử tự động bằng `tools/run_experiments.py`, ngày 2026-12-19 |
 | Dữ liệu đầu vào | Ảnh con tổng hợp 70x20 có chấm đánh dấu cổ tay; ảnh nhân vật mẫu cho phần (b) |
 | Môi trường | Python 3.12.3, NumPy 2.5.4, OpenCV 5.0.0; CPU: Intel(R) Xeon(R) Processor @ 2.10GHz; 1 luồng; hệ điều hành Linux |
-| Cách tái hiện | `python -m tools.run_experiments` |
+| Cách tái hiện | `python -m tools.experiments.benchmark` |
 | Kết quả mong đợi | Cổ tay đến đúng vị trí FK (sai số dưới 1 px); chất lượng ảnh không giảm theo số lần xoay. |
 | Kết luận | Đạt cho (a) (sai số lớn nhất 0.30 px, dưới 1 px). Ở (b), xoay liên tiếp làm độ sắc nét giảm từ 1202 xuống 12 (còn 1.0%), nên thiết kế luôn biến dạng từ ảnh gốc là cần thiết. |
 
@@ -23,6 +23,6 @@
 
 Hai kết quả khác nhau trung bình 5.24 mức xám/pixel.
 
-![Xoay liên tiếp](xoay_lien_tiep.png)
+![Xoay liên tiếp](../../2026-12-20/arm_rotation/xoay_lien_tiep.png)
 
 > Dữ liệu là nhân vật mẫu vẽ bằng code và nhiễu mô phỏng, chưa phải hình vẽ tay hay webcam thật.

@@ -15,12 +15,9 @@ __pycache__/
 /assets/private/*
 !/assets/private/.gitkeep
 /outputs/*
-!/outputs/frames/
-!/outputs/masks/
+*.sketchmotion
 !/outputs/previews/
-/outputs/*/*
-!/outputs/frames/.gitkeep
-!/outputs/masks/.gitkeep
+/outputs/previews/*
 !/outputs/previews/.gitkeep
 
 ~$*.docx

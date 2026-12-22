@@ -5,7 +5,7 @@
 | Ca kiểm tra | KT03 và KT06, kiểm thử tự động bằng `tools/run_experiments.py`, ngày 2026-12-19 |
 | Dữ liệu đầu vào | Nhân vật mẫu, 10 ảnh con, gập cẳng tay phải lên 90° |
 | Môi trường | Python 3.12.3, NumPy 2.5.4, OpenCV 5.0.0; CPU: Intel(R) Xeon(R) Processor @ 2.10GHz; 1 luồng; hệ điều hành Linux |
-| Cách tái hiện | `python -m tools.run_experiments` |
+| Cách tái hiện | `python -m tools.experiments.benchmark` |
 | Kết quả mong đợi | Tư thế gốc khớp ảnh toàn thân; gập khuỷu không để hở nền ở khớp. |
 | Kết luận | Không đo được pixel hở nền tại khuỷu ở cả bốn giá trị overlap (chỉ đo ở góc gập 90°, một khớp). Sai khác ở tư thế gốc giảm khi overlap tăng (5.21 ở overlap 0 so với 0.0009 ở overlap 10) vì biên cắt mờ của hai ảnh con chồng lên nhau tạo vệt mờ khi overlap nhỏ. Ngược lại, hình dạng tay sau khi gập khớp đáp án nhất ở overlap 3 (IoU 0.875) vì overlap lớn để lại đoạn thừa phía sau khuỷu. Chọn overlap = 3 là thỏa hiệp: sai khác tư thế gốc 1.77 mức xám (dưới ngưỡng 3 của test). |
 
