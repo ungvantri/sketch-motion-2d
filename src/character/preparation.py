@@ -2,8 +2,10 @@
 
 import json
 from dataclasses import dataclass
+from datetime import datetime
 from pathlib import Path
 
+import cv2
 import numpy as np
 
 from src.character.background_removal import character_mask, make_bgra, make_rgba
@@ -15,6 +17,7 @@ from src.character.image_filters import (
 )
 from src.character.image_io import save_image
 from src.character.subject_mask import SubjectError, needs_subject, subject_mask
+from src.paths import OUTPUTS
 
 WORK_SIZE = (400, 500)  # rộng, cao theo pixel
 
@@ -29,6 +32,40 @@ class PreparedImage:
     bounds: tuple[int, int, int, int]  # x, y, rộng, cao, không gồm lề
     photo: bool
     mask_note: str = ""
+    source_alpha: np.ndarray | None = None
+
+    def infer_subject(self):
+        """Tách trước khi thu nhỏ. Không dùng lề trắng của khung 400 × 500."""
+        self.source_alpha = subject_mask(self.original)
+        return self.work_alpha()
+
+    def work_alpha(self):
+        _, _, w, h = self.bounds
+        alpha = cv2.resize(self.source_alpha, (w, h), interpolation=cv2.INTER_AREA)
+        alpha[alpha < 20] = 0
+        alpha[alpha >= 236] = 255
+        return alpha
+
+    def cutout(self):
+        """Áp các nét sửa lên bản gốc, giữ độ phân giải ở vùng chưa sửa."""
+        x, y, w, h = self.bounds
+        current = self.mask[y : y + h, x : x + w]
+        size = self.original.shape[1::-1]
+        if self.source_alpha is not None:
+            alpha = self.source_alpha.copy()
+            edits = np.uint8(self.work_alpha() != current)
+            if edits.any():
+                changed = cv2.resize(edits, size, interpolation=cv2.INTER_NEAREST) > 0
+                alpha[changed] = cv2.resize(current, size, interpolation=cv2.INTER_NEAREST)[changed]
+        else:
+            alpha = cv2.resize(current, size, interpolation=cv2.INTER_NEAREST)
+        return make_bgra(self.original, alpha)
+
+    def save_cutout(self, folder=None):
+        folder = Path(folder) if folder is not None else OUTPUTS / "cutouts"
+        path = folder / f"tach-nen-{datetime.now():%Y%m%d-%H%M%S-%f}.png"
+        save_image(path, self.cutout())
+        return path
 
     @property
     def rgba(self):
@@ -36,11 +73,12 @@ class PreparedImage:
         return make_rgba(self.drawing, self.mask)
 
     def export(self, folder, joints, scene, prefix="character", include_inputs=True, estimate=None):
-        """Lưu ảnh, mặt nạ nhị phân và phép đổi từ ảnh nguồn đến ảnh làm việc."""
+        """Lưu ảnh, mặt nạ và phép đổi từ ảnh nguồn đến ảnh làm việc."""
         base = Path(folder)
         if include_inputs:
             save_image(base / f"{prefix}_original.png", self.original)
             save_image(base / f"{prefix}_cleaned.png", self.cleaned)
+            save_image(base / f"{prefix}_cutout.png", self.cutout())
         save_image(base / f"{prefix}_mask.png", self.mask)
         save_image(base / f"{prefix}_rgba.png", make_bgra(self.drawing, self.mask))
         coords = {k: [float(x), float(y)] for k, (x, y) in joints.items()}
@@ -81,12 +119,12 @@ def prepare_image(original, photo=False, work_size=WORK_SIZE, *, auto_subject=Tr
         cleaned[area] = denoise(fix_lighting(content))
     mask = np.zeros(drawing.shape[:2], np.uint8)
     result = character_mask(cleaned[area])
-    note = ""
-    if auto_subject and needs_subject(content, result):
+    item = PreparedImage(original, drawing, cleaned, mask, scale, (dx, dy, w, h), photo)
+    if auto_subject and needs_subject(content, result, paper=photo):
         try:
-            result = subject_mask(content)
-            note = "Đã tách chủ thể bằng U²-NetP."
+            result = item.infer_subject()
+            item.mask_note = "Đã tách nền. Nhấn S để lưu PNG ở kích thước ảnh gốc."
         except SubjectError as exc:
-            note = str(exc)
+            item.mask_note = str(exc)
     mask[area] = result
-    return PreparedImage(original, drawing, cleaned, mask, scale, (dx, dy, w, h), photo, note)
+    return item

@@ -61,10 +61,10 @@ def capture(directory, path=None):
     def save(name):
         pg.image.save(screen, str(directory / (name + ".png")))
 
-    def confirm(fn, *args):
+    def confirm(fn, *args, **kwargs):
         enter = pg.event.Event(pg.KEYDOWN, key=pg.K_RETURN)
         with patch("pygame.event.get", return_value=[enter]):
-            fn(screen, *args)
+            fn(screen, *args, **kwargs)
 
     try:
         character_input.welcome(Studio(screen))
@@ -73,8 +73,13 @@ def capture(directory, path=None):
         save("drawing")
         confirm(mask_editor.run_mask_screen, p.drawing, p.mask, p.bounds)
         save("mask")
-        confirm(joint_editor.run_joint_screen, p.drawing, p.mask, project.joints, project.estimate)
+        edits = p.mask.copy()
+        edits.fill(0)
+        confirm(joint_editor.run_joint_screen, p.drawing, p.mask, project.joints, project.estimate,
+                part_edits=edits)
         save("skeleton")
+        confirm(joint_editor.edit_parts, p.drawing, p.mask, project.joints, edits)
+        save("parts")
         app = StageSession(p.drawing, project.joints, p.mask, sample=path is None)
         app.set_mode("obstacle")
         app.frame_no = 1

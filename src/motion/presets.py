@@ -3,7 +3,6 @@
 import math
 
 from src.motion.kinematics import angle_diff, bone_angle
-from src.motion.mouse import ARMS_DOWN
 
 PRESETS = {
     "auto": "Phát lần lượt",
@@ -91,7 +90,7 @@ def _pose(app, name, t, motion):
     pulse = (1 - math.cos(phase)) * 0.5
     x, y = app.root0
     leg = min(app.bone_len("thigh_" + side) + app.bone_len("shin_" + side) for side in "lr")
-    angles = dict(ARMS_DOWN)
+    angles = {}
     if name == "wave":
         angles.update(wave_right_arm(t))
         angles["head"] = -90 + 5 * beat
@@ -111,7 +110,8 @@ def _pose(app, name, t, motion):
         air = max(0.0, 1 - ((cycle - 0.5) / 0.29) ** 2)
         bend = 28 * math.sin(math.pi * min(cycle, 1 - cycle) / 0.21) ** 2 if not air else 0
         spread = 28 * air if name == "jacks" else 0
-        y += leg * (1 - math.cos(math.radians(bend))) - min(leg * 0.47, 64) * air
+        jump = min(leg * 0.47, 64, app.jump_clearance)
+        y += leg * (1 - math.cos(math.radians(bend))) - jump * air
         for side, sign in (("l", 1), ("r", -1)):
             angles[f"thigh_{side}"] = 90 + sign * (bend + spread)
             angles[f"shin_{side}"] = 90 + sign * (spread - bend)
@@ -182,7 +182,7 @@ class PresetSource:
         self.selected = name
         self.transition = None
         if transition_from is not None and transition_from.joints:
-            points = transition_from.pose_joints
+            points = transition_from.joints
             angles = {}
             for bone in transition_from.skel.bones:
                 x, y = points[bone["start"]]

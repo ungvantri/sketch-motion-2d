@@ -5,6 +5,7 @@ from pathlib import Path
 import cv2
 import pygame as pg
 
+from src.motion.mouse import MouseSource
 from src.motion.video import VIDEO_EXTENSIONS, VideoSource
 from src.stage.background_picker import BackgroundPicker
 from src.stage.game_audio import GameAudio
@@ -52,7 +53,7 @@ def _panel(ui, app, current, names, paused, picker, recorder, audio, source, can
     elif app.mode == "obstacle":
         ui.sidebar("Né vật cản", f"Cấp {app.game.level}  ·  Nhặt khiên để đỡ một đòn")
     else:
-        ui.sidebar("Sân khấu", "Chọn chế độ xem hoặc trò chơi.")
+        ui.sidebar("Sân khấu", "Kéo từng tay, thả để giữ tư thế.")
     for i, (name, title, symbol) in enumerate(
         zip(MODES, ("Xem thử", "Đập chuột", "Né vật cản"), ("play", "target", "box"))
     ):
@@ -75,7 +76,7 @@ def _panel(ui, app, current, names, paused, picker, recorder, audio, source, can
     labels = {"mouse": "Chuột", "preset": "Mẫu", "webcam": "Webcam"}
     ui.options(names, [labels[key] for key in names], 445, current, 40)
     hint = {
-        "mouse": "Di chuột để điều khiển tay",
+        "mouse": "Kéo cổ tay để tạo dáng. Nhấp chuột phải để về tư thế gốc.",
         "preset": "M để chọn động tác, phím [ và ] để chuyển bài",
         "webcam": "Đứng lùi để webcam thấy cả hai tay và chân.",
         "video": "O để đổi video  ·  Phát lại khi hết clip",
@@ -84,15 +85,7 @@ def _panel(ui, app, current, names, paused, picker, recorder, audio, source, can
         hint = "Dùng phím mũi tên trái, phải"
     if app.mode == "whack" and current == "mouse":
         hint = "Di chuột để chạm mục tiêu trước khi vòng màu biến mất"
-    if app.view.enabled:
-        ui.status("Góc nhìn", "", "box", paused)
-        ui.button("turn_left", (156, 729, 36, 34), symbol="back", kind="outline")
-        label(s, f"{app.view.angle(app.view_time):+.0f}°", 229, 746, 15, INK, 750, "center")
-        ui.button("turn_right", (266, 729, 36, 34), symbol="right", kind="outline")
-        ui.button("orbit", (312, 729, 118, 34), "Tự xoay", "restart", "outline", app.view.yaw is None, 14)
-    else:
-        ui.status(hint, "", "mouse" if current == "mouse" else "movie", paused)
-    ui.button("depth", (842, 729, 104, 34), "2.5D", "box", "outline", app.view.enabled, 14)
+    ui.status(hint, "", "mouse" if current == "mouse" else "movie", paused)
     if app.game and audio.device:
         ui.button(
             "audio",
@@ -146,6 +139,20 @@ def _open_video(ui, app, fps, path=None):
     return None
 
 
+def _drag_hand(source, app, event, pos):
+    if event.type in (pg.MOUSEBUTTONUP, pg.WINDOWFOCUSLOST, pg.WINDOWLEAVE):
+        source.end_drag()
+    elif STAGE.collidepoint(pos):
+        point = pos[0] - STAGE.x, pos[1] - STAGE.y
+        if event.type == pg.MOUSEBUTTONDOWN:
+            if event.button == 1:
+                source.begin_drag(app, point)
+            elif event.button == 3:
+                source.reset_pose()
+        elif event.type == pg.MOUSEMOTION and event.buttons[0]:
+            source.move_drag(app, point)
+
+
 def _play(app, sources, first, fps, webcam_factory, save, backgrounds, recorder):
     pg.init()
     screen = pg.display.get_surface()
@@ -162,20 +169,21 @@ def _play(app, sources, first, fps, webcam_factory, save, backgrounds, recorder)
         if clip:
             sources["video"] = clip
             current = "video"
-    clock, t, elapsed = pg.time.Clock(), 0.0, 0.0
+    clock, t = pg.time.Clock(), 0.0
     paused, frame = False, None
     choosing = False
     preset = sources.get("preset")
     waiting = False
-    mouse = None
+    controller = sources.get("mouse")
+    if not isinstance(controller, MouseSource):
+        controller = None
     help_rows = [
         ("1 / 2 / 3", "Chọn chế độ hoặc chơi lại"),
         ("Tab", "Đổi nguồn điều khiển"),
+        ("Xem thử", "Kéo cổ tay, nhấp phải để về dáng gốc"),
         ("M  /  [  ]", "Chọn bài hoặc chuyển động tác"),
         ("O / Kéo thả", "Cho nhân vật làm theo video"),
         ("R", "Quay hoặc dừng và lưu MP4"),
-        ("V / A / D", "Bật 2.5D hoặc xoay trái, phải"),
-        ("0", "Để máy quay tự xoay"),
         ("S", "Bật hoặc tắt âm thanh trò chơi"),
         ("Enter", "Chơi lại khi kết thúc"),
         ("B / Kéo thả", "Thêm ảnh làm phông nền"),
@@ -189,9 +197,12 @@ def _play(app, sources, first, fps, webcam_factory, save, backgrounds, recorder)
         help_rows.append(("Ctrl + S", "Lưu nhân vật và phông nền"))
     _panel(ui, app, current, names, paused, picker, recorder, audio, sources[current], bool(save))
     while True:
-        view_changed = False
         try:
             for e, pos, action, key in ui.events(quit_on_escape=False):
+                if controller and current == "mouse" and app.mode == "preview" and not (
+                    paused or choosing or ui.help
+                ):
+                    _drag_hand(controller, app, e, pos)
                 if action in ("home", "pause_home") or key == pg.K_HOME:
                     if _can_leave(recorder, ui):
                         return "home"
@@ -218,18 +229,6 @@ def _play(app, sources, first, fps, webcam_factory, save, backgrounds, recorder)
                         current, t, paused = "video", 0.0, False
                         if app.game and app.game.finished:
                             app.set_mode(app.mode)
-                    continue
-                if action == "depth" or key == pg.K_v:
-                    app.view.enabled = not app.view.enabled
-                    view_changed = True
-                    continue
-                if action in ("turn_left", "turn_right") or key in (pg.K_a, pg.K_d):
-                    app.view.turn(-5 if action == "turn_left" or key == pg.K_a else 5, app.view_time)
-                    view_changed = True
-                    continue
-                if action == "orbit" or key == pg.K_0:
-                    app.view.enabled, app.view.yaw = True, None
-                    view_changed = True
                     continue
                 if action == "record" or key == pg.K_r:
                     toggle_recording(recorder, ui)
@@ -289,6 +288,8 @@ def _play(app, sources, first, fps, webcam_factory, save, backgrounds, recorder)
                     action = names[0] if current == "video" else names[(names.index(current) + 1) % len(names)]
                 if action in MODES or action == "restart":
                     app.set_mode(app.mode if action == "restart" else action)
+                    if controller:
+                        controller.reset_pose()
                     if preset:
                         preset.select(preset.selected)
                     t, paused = 0.0, False
@@ -327,11 +328,13 @@ def _play(app, sources, first, fps, webcam_factory, save, backgrounds, recorder)
                 current = "mouse"
         ui.start(3, True)
         src = sources[current]
+        if controller and (current != "mouse" or paused or ui.help or choosing):
+            controller.end_drag()
+        mouse = None
         if not choosing and not paused and not ui.help and STAGE.collidepoint(ui.pointer):
             mouse = (ui.pointer[0] - STAGE.x, ui.pointer[1] - STAGE.y)
         finished = app.game and app.game.finished
         if frame is None or not (paused or ui.help or choosing or finished):
-            app.view_time = elapsed
             pressed = pg.key.get_pressed()
             keys = {"left": pressed[pg.K_LEFT], "right": pressed[pg.K_RIGHT]}
             try:
@@ -358,8 +361,6 @@ def _play(app, sources, first, fps, webcam_factory, save, backgrounds, recorder)
             if app.game and not waiting:
                 audio.update(app)
             t += 1 / fps
-            if not waiting:
-                elapsed += 1 / fps
             if recorder.active and not (paused or ui.help or choosing):
                 try:
                     recorder.write(frame)
@@ -368,8 +369,11 @@ def _play(app, sources, first, fps, webcam_factory, save, backgrounds, recorder)
             finished = app.game and app.game.finished
             if finished and recorder.active:
                 toggle_recording(recorder, ui)
-        elif view_changed:
-            frame, text = app.step(*pose, hips_visible=hips_visible, hands_visible=hands_visible, redraw=True)
+        if (
+            controller and src is controller and app.mode == "preview" and mouse is not None
+            and (controller.drag or controller.wrist_at(app, app.joints, mouse))
+        ):
+            ui.cursor = pg.SYSTEM_CURSOR_HAND
         display.show(stage, frame, f"{text}\n{src.name}")
         if app.game:
             scoreboard(stage, app, waiting)

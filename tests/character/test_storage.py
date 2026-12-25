@@ -63,7 +63,7 @@ def test_custom_background_requires_valid_stage_sized_png(tmp_path, bad):
         load_character(path)
 
 
-@pytest.mark.parametrize("field", ["joints", "original", "mask", "format", "scene"])
+@pytest.mark.parametrize("field", ["joints", "original", "mask", "format", "scene", "part_edits"])
 def test_invalid_save_is_rejected(tmp_path, field):
     path = save_character(open_character(), "valley", tmp_path)
     data = json.loads(path.read_text(encoding="utf8"))
@@ -74,3 +74,18 @@ def test_invalid_save_is_rejected(tmp_path, field):
     path.write_text(json.dumps(data), encoding="utf8")
     with pytest.raises(ValueError, match="Tệp nhân vật"):
         load_character(path)
+
+def test_saved_character_with_obsolete_view_fields_opens_and_saves(tmp_path):
+    project = open_character()
+    path = save_character(project, "sunset", tmp_path)
+    data = json.loads(path.read_text(encoding="utf8"))
+    data.update(depth=True, yaw=-34)
+    path.write_text(json.dumps(data), encoding="utf8")
+
+    restored = load_character(path)
+    assert restored.scene == "sunset"
+    assert restored.joints == project.joints
+    assert np.array_equal(restored.prepared.mask, project.prepared.mask)
+
+    saved = json.loads(save_character(restored, restored.scene, tmp_path).read_text(encoding="utf8"))
+    assert "depth" not in saved and "yaw" not in saved

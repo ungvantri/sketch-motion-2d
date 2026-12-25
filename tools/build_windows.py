@@ -10,9 +10,13 @@ from tempfile import TemporaryDirectory
 from src.model_files import read_model
 from src.paths import (
     ASSETS,
+    CLOTHING_MODEL,
+    DETAIL_MODEL,
     OUTPUTS,
+    PART_MODEL,
     PROJECT_ROOT,
     RTMPOSE_MODEL,
+    SKIN_MODEL,
     SUBJECT_MODEL,
     WEBCAM_MODEL,
 )
@@ -51,7 +55,13 @@ def build(folder):
     # Không đưa ảnh cá nhân, thư mục đầu ra hay tệp tải dở vào bản chạy.
     for name in ("backgrounds", "games", "characters", "ui", "motions"):
         args.extend(["--add-data", f"{ASSETS / name}:assets/{name}"])
-    for path in (RTMPOSE_MODEL, SUBJECT_MODEL, WEBCAM_MODEL):
+    args.extend(["--add-data", f"{ASSETS / 'LICENSE-BiRefNet.txt'}:assets"])
+    args.extend(["--add-data", f"{ASSETS / 'LICENSE-BodyPix.txt'}:assets"])
+    args.extend(["--add-data", f"{ASSETS / 'LICENSE-SCHP.txt'}:assets"])
+    for path in (
+        RTMPOSE_MODEL, SUBJECT_MODEL, WEBCAM_MODEL, DETAIL_MODEL, PART_MODEL, SKIN_MODEL,
+        CLOTHING_MODEL,
+    ):
         read_model(path, path.name)
         args.extend(["--add-data", f"{path}:assets/models"])
     subprocess.run([*args, str(PROJECT_ROOT / "main.py")], check=True, cwd=PROJECT_ROOT)
@@ -73,7 +83,7 @@ def check_release(app, folder):
         if not (folder / f"{mode}_0003.png").is_file():
             raise RuntimeError(f"Chưa xuất đủ khung hình cho {mode}")
     subprocess.run(
-        [executable, "--sample", "--depth", "--preset", "dance", "--auto", "15", "--video", folder / "test.mp4"],
+        [executable, "--sample", "--preset", "dance", "--auto", "15", "--video", folder / "test.mp4"],
         cwd=folder,
         env=env,
         check=True,
@@ -105,14 +115,18 @@ def main():
         (app / "HUONG_DAN.txt").write_text(
             "Giải nén toàn bộ thư mục trước khi mở SketchMotion.exe.\n"
             "M để dùng mẫu, O để mở hình, P để mở ảnh chụp giấy.\n"
-            "Ảnh có phông phức tạp dùng U²-NetP. Nhấn T để tách chủ thể, N để lấy nét vẽ.\n"
+            "Tại Khung xương, nhấn C để sửa đường cắt.\n"
+            "Tô bằng chuột trái, trả về tự động bằng chuột phải. Enter áp dụng.\n"
+            "Ảnh có phông phức tạp dùng BiRefNet. Nhấn T để tách chủ thể, N để lấy nét vẽ.\n"
+            "Nhấn S ở bước Tách nền để lưu PNG trong suốt ở kích thước ảnh gốc.\n"
             "Enter để đi tiếp, Backspace để sửa, Home để về đầu. F1 xem phím tắt.\n"
             "Tab để đổi nguồn trên sân khấu. Chỉ chọn Webcam khi bạn muốn mở camera.\n"
+            "Xem thử với Chuột giữ tư thế ảnh gốc. Kéo cổ tay rồi thả để giữ dáng.\n"
+            "Nhấp chuột phải trên sân khấu để trả hai tay về tư thế gốc.\n"
             "O hoặc Mở video để nhân vật làm theo clip. Có thể thả tệp vào sân khấu.\n"
             "Clip mẫu và thông tin tác giả nằm trong test-app cạnh SketchMotion.exe.\n"
             "B hoặc Thêm ảnh để chọn phông nền. Bạn cũng có thể thả ảnh vào sân khấu.\n"
             "Tách nền bằng cọ hoặc Theo màu (C). Tab để xem ảnh gốc, Z để hoàn tác.\n"
-            "V bật/tắt 2.5D, A/D xoay góc nhìn, 0 tự xoay.\n"
             "M để chọn động tác, R để quay hoặc dừng và lưu MP4 vào outputs/videos.\n"
             "Ctrl+S lưu vào outputs/characters. Nhấn L ở trang chủ để mở lại nhân vật.\n",
             encoding="utf-8-sig",

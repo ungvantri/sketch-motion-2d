@@ -13,7 +13,7 @@ class BotSource:
         self.hand = None  # vị trí cổ tay hiện tại; tay di chuyển có tốc độ hữu hạn
 
     def get(self, app, t, mouse, keys):
-        angles, valid = dict(ARMS_DOWN), set()
+        angles, valid = {}, set()
         if app.mode == "whack":
             target = app.game.target
             side = "l" if target[0] < self.x else "r"
@@ -26,6 +26,7 @@ class BotSource:
             angles.update(reach_angles(app, side, self.hand, (self.x, app.root0[1])))
             valid = {side}
         elif app.mode == "obstacle":
+            angles = ARMS_DOWN.copy()
             self.x += max(-self.step, min(self.step, self._free_x(app) - self.x))
         return angles, (self.x, app.root0[1]), valid
 

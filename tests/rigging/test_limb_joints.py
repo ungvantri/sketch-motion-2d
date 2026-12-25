@@ -6,7 +6,6 @@ import pytest
 
 from src.character.background_removal import make_rgba
 from src.rendering.compositor import render_character
-from src.rendering.perspective import Perspective, joint_depths
 from src.rigging.body_parts import cut_parts
 from src.rigging.image_pose import _center_joint
 from src.rigging.mask_pose import REST_JOINTS
@@ -99,15 +98,11 @@ def test_round_overlap_stays_inside_limb_radius(joint, parent, child):
     assert np.hypot(x - cx, y - cy).max() <= radius + 0.5
 
 
-@pytest.mark.parametrize("yaw", [None, -34, 34])
-def test_no_detached_fingers_or_open_joints_in_motion(yaw):
+def test_no_detached_fingers_or_open_joints_in_motion():
     skeleton, rgba = hanging_arms()
     parts = cut_parts(rgba, skeleton)
     bg = np.zeros((600, 800, 3), np.uint8)
     root = (400, 380)
-    camera = (
-        None if yaw is None else Perspective(root, yaw, joint_depths(skeleton), 800)
-    )
     for bend in (45, 90, 135, 150):
         angles = {
             "upper_arm_l": 120,
@@ -119,9 +114,8 @@ def test_no_detached_fingers_or_open_joints_in_motion(yaw):
             "head": -106,
         }
         joints, deltas = skeleton.pose(angles, root)
-        _, alpha = render_character(parts, skeleton, joints, deltas, bg, camera=camera)
-        projected = camera.project(joints) if camera else joints
+        _, alpha = render_character(parts, skeleton, joints, deltas, bg)
         for name in ("elbow_l", "elbow_r", "knee_l", "knee_r", "neck", "hip"):
-            x, y = map(round, projected[name])
+            x, y = map(round, joints[name])
             assert np.all(alpha[y - 2 : y + 3, x - 2 : x + 3] >= 128), (bend, name)
         assert cv2.connectedComponents((alpha >= 128).astype(np.uint8))[0] == 2, bend

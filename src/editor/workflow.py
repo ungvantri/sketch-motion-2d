@@ -18,7 +18,8 @@ def edit_character(screen, project=None, mask_first=True, photo=False):
                 project = original
                 mask_first = False
             else:
-                project = Project(prepare_drawing(original, filtered), origin)
+                item = mask_editor.process_image(screen, prepare_drawing, original, filtered)
+                project = Project(item, origin)
                 mask_first = True
         prepared = project.prepared
         if mask_first:
@@ -30,6 +31,7 @@ def edit_character(screen, project=None, mask_first=True, photo=False):
                 prepared.bounds,
                 prepared.cleaned if prepared.photo else None,
                 mask_note=prepared.mask_note,
+                prepared=prepared,
             )
             prepared.mask_note = ""
             if mask is None:
@@ -40,8 +42,11 @@ def edit_character(screen, project=None, mask_first=True, photo=False):
                 prepared.mask = mask
                 joint_editor.show_detection(screen)
                 project.detect()
+        if project.part_edits is None:
+            project.part_edits = np.zeros_like(prepared.mask)
         result = joint_editor.run_joint_screen(
-            screen, prepared.drawing, prepared.mask, project.joints, project.estimate
+            screen, prepared.drawing, prepared.mask, project.joints, project.estimate,
+            part_edits=project.part_edits,
         )
         if result is not None:
             project.joints = result

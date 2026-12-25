@@ -23,19 +23,40 @@ MOTION = MOTIONS / "wave_right_arm.json"
 
 
 def _check_models():
-    """Kiểm tra ba mô hình ngoại tuyến, không mở webcam."""
+    """Kiểm tra mô hình ngoại tuyến, không mở webcam."""
     import numpy as np
 
-    from src.character.subject_mask import subject_mask
+    from src.character.subject_mask import _details, subject_mask
     from src.motion.webcam_tracking import PoseDetector
     from src.rendering.compositor import alpha_over
+    from src.rigging.arm_parsing import _arm_scores, _clothing_scores
 
     project = open_character(MOCHI_IMAGE, auto=True)
     drawing = project.prepared.drawing
-    foreground = subject_mask(alpha_over(np.full_like(drawing[..., :3], 255), drawing))
+    from src.paths import SUBJECT_MODEL
+
+    image = alpha_over(np.full_like(drawing[..., :3], 255), drawing)
+    foreground = subject_mask(image, SUBJECT_MODEL)
     if not foreground[250, 200] or foreground[0, 0]:
         raise ValueError("U²-NetP chưa tách được nhân vật mẫu.")
     print("U²-NetP OK (tách chủ thể Mochi trên nền trắng)")
+    fine = _details(image)
+    if fine[250, 200] < 128 or fine[0, 0] > 127:
+        raise ValueError("BiRefNet chưa tách được nhân vật mẫu.")
+    print("BiRefNet Lite OK (tách ảnh độ phân giải cao)")
+    rgba = project.prepared.rgba
+    scores = _arm_scores(rgba.shape, rgba.tobytes())
+    if scores is None or any(
+        a is None or a.shape != rgba.shape[:2] or not np.isfinite(a).all() for a in scores
+    ):
+        raise ValueError("Không nhận được vùng tay và da từ BodyPix và MediaPipe.")
+    print("BodyPix và MediaPipe Selfie Multiclass OK (phân biệt tay và quần áo)")
+    clothes = _clothing_scores(rgba.shape, rgba.tobytes())
+    if clothes is None or any(
+        a.shape != rgba.shape[:2] or not np.isfinite(a).all() for a in clothes
+    ):
+        raise ValueError("SCHP chưa trả về bản đồ quần áo và cánh tay hợp lệ.")
+    print("SCHP-LIP OK (phân vùng quần áo)")
     if project.estimate.method != "RTMPose":
         raise ValueError(f"RTMPose-M chưa sẵn sàng. {project.estimate.note}")
     print(f"RTMPose-M OK ({len(project.joints)} khớp trên Mochi)")
@@ -58,7 +79,7 @@ def _play_project(project, args):
         joints,
         prepared.mask,
         sample=project.origin == "sample",
-        view=project.view,
+        part_edits=project.part_edits,
         seed=0 if args.auto or getattr(args, "video", None) else None,
     )
     app.set_scene(project.scene)
@@ -118,9 +139,8 @@ def main(argv=None):
     inputs = ap.add_mutually_exclusive_group()
     inputs.add_argument("--image", help="ảnh đầu vào hoặc tệp nhân vật .sketchmotion")
     inputs.add_argument("--sample", action="store_true", help="dùng Mochi, bỏ qua chỉnh sửa")
-    inputs.add_argument("--check-models", action="store_true", help="kiểm tra ba mô hình, không mở webcam")
+    inputs.add_argument("--check-models", action="store_true", help="kiểm tra các mô hình, không mở webcam")
     ap.add_argument("--photo", action="store_true", help="hiệu chỉnh ánh sáng và lọc trung vị")
-    ap.add_argument("--depth", action="store_true", help="bật góc nhìn 2.5D trên sân khấu")
     ap.add_argument("--source", default="mouse", choices=["mouse", "preset", "webcam"])
     ap.add_argument("--auto", type=int, metavar="KHUNG", help="chạy không cửa sổ N khung hình")
     ap.add_argument("--mode", choices=MODES, help="chế độ ban đầu")
@@ -143,7 +163,7 @@ def main(argv=None):
     if args.preset or args.speed != 1:
         args.source = "preset"
         args.mode = args.mode or "preview"
-    elif args.video or args.depth:
+    elif args.video:
         args.mode = args.mode or "preview"
     if args.check_models:
         try:
@@ -157,14 +177,12 @@ def main(argv=None):
         headless = bool(args.auto or args.video)
         if saved:
             project = load_character(args.image)
-        elif args.image or args.sample or headless:
+        elif args.sample or headless:
             project = open_character(args.image, photo=args.photo, auto=headless)
         else:
             project = None
         if project:
             project.preset, project.speed = args.preset or "auto", args.speed
-            if args.depth:
-                project.view.enabled = True
         if headless:
             _play_project(project, args)
             return
@@ -176,6 +194,11 @@ def main(argv=None):
         screen = window()
         action = "play" if args.sample else "edit" if saved else "mask"
         try:
+            if args.image and not saved:
+                from src.editor.mask_editor import process_image
+
+                project = process_image(screen, open_character, args.image, photo=args.photo)
+                project.preset, project.speed = args.preset or "auto", args.speed
             while action:
                 if action == "home":
                     project = None
@@ -190,8 +213,6 @@ def main(argv=None):
                         continue
                     if new_character:
                         project.preset, project.speed = args.preset or "auto", args.speed
-                        if args.depth:
-                            project.view.enabled = True
                 action = _play_project(project, args)
         finally:
             close_display()

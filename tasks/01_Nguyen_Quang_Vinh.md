@@ -37,7 +37,7 @@ Vinh phụ trách ảnh đầu vào và màn hình PyGame. Phần xử lý ảnh
 - [x] Dịch nhân vật sang bên để né vật cản. Kiểm tra vùng va chạm đi cùng hình đang hiển thị và điểm được cập nhật đúng lượt.
 - [x] Lưu ảnh gốc, ảnh sau tiền xử lý, mặt nạ và ảnh RGBA. Viết phần thực nghiệm về tách nền, nêu một trường hợp khó và cách xử lý.
 
-Đối chiếu [Hình 2.1](../docs/report/Report.md#hinh-21), [Bảng 3.2](../docs/report/Report.md#bang-32) và [Bảng 3.3](../docs/report/Report.md#bang-33).
+Đối chiếu [Hình 2.1](../docs/report/Report_SketchMotion.docx), [Bảng 3.2](../docs/report/Report_SketchMotion.docx) và [Bảng 3.3](../docs/report/Report_SketchMotion.docx).
 
 ## 5. Tệp bàn giao và cách kiểm tra
 
@@ -47,7 +47,7 @@ Vinh phụ trách ảnh đầu vào và màn hình PyGame. Phần xử lý ảnh
 | Tích hợp với Trí và Huân | [Ảnh dang tay](../assets/samples/drawings/sample_character.png), [mặt nạ](../assets/samples/expected/sample_character_mask.png), [RGBA](../assets/samples/expected/sample_character_rgba.png), [khớp](../assets/samples/expected/sample_character_joints.json), [phép đổi](../assets/samples/expected/sample_character_transform.json) và [quy ước dữ liệu](../README.md#ban-giao). |
 | Giao diện và nhận khớp | [Minh họa Mochi](../tools/art/mochi.py), [bố cục](../src/ui/studio.py), [sân khấu](../src/stage/playback.py), [nhận khớp ảnh tĩnh](../src/rigging/image_pose.py), [minh chứng](../docs/experiments/2026-12-20/editor_and_webcam/ket_qua.md). |
 | CN06, CN08 | [Vòng lặp](../src/stage/session.py), [va chạm](../src/games/obstacle_course.py), [kiểm thử va chạm](../tests/games/test_obstacle_collisions.py). Dùng alpha > 10/255. Mỗi vật né được cộng một điểm, mỗi vật chạm tăng bộ đếm một lần. |
-| KT01, KT02, KT08 | [Kết quả và ảnh](../docs/experiments/2026-12-20/mask_and_collision/ket_qua.md), [so sánh ba phương pháp](../docs/experiments/2026-12-20/background_removal/ket_qua.md), [chạy hai trò chơi](../docs/experiments/2026-12-20/gameplay/ket_qua.md). |
+| KT01, KT02, KT08 | [Kết quả và ảnh](../docs/experiments/2026-12-20/mask_and_collision/ket_qua.md), [so sánh ba phương pháp](../docs/experiments/2026-12-20/background_removal/ket_qua.md), [chạy hai trò chơi](../docs/experiments/2026-12-22/gameplay/ket_qua.md). |
 
 Chạy `python -m pytest tests -q` rồi `python -m tools.experiments.mask_and_collision`. Dùng `python main.py --sample --mode obstacle` để thử né bằng mũi tên. Với ảnh riêng, dùng `python main.py --image anh.png --export outputs/nhan_vat`.
 
@@ -55,13 +55,17 @@ Chạy `python -m pytest tests -q` rồi `python -m tools.experiments.mask_and_c
 
 - [x] Tách chủ thể khi phông có nhiều chi tiết bằng U²-NetP và GrabCut. Hỗ trợ chọn lại cách tách, hoàn tác và giữ mặt nạ đã lưu. [Đo sáu ảnh ghép và kiểm tra ảnh sân bóng](../docs/experiments/2026-12-22/subject_mask/ket_qua.md).
 
-- [x] Hiển thị [bề mặt cong, cạnh bên và bóng giữa các lớp](../docs/experiments/2026-12-22/character_relief/ket_qua.md) khi bật 2.5D. Kiểm tra giới hạn góc, vị trí tay chạm mục tiêu và tên tệp khi dừng ghi MP4.
-
 - [x] So sánh tách nền trên 15 ảnh mẫu, kiểm tra giữ nét nhạt và vá khe viền áo. Thêm chọn vùng **Theo màu** và kiểm tra hoàn tác.
-- [x] Thêm điều khiển góc nhìn, đối chiếu khớp với ảnh sau chiếu phối cảnh, kiểm tra hai trò chơi và xuất MP4. [Mặt nạ và sân khấu 2.5D](../docs/experiments/2026-12-22/mask_and_depth/ket_qua.md).
-
-- [x] Hiển thị tên đề tài, họ tên và MSSV của ba thành viên nhóm 6 ở cuối trang chủ. Đối chiếu bìa báo cáo và [kiểm tra bốn kích thước cửa sổ](../docs/experiments/2026-12-22/character_editor/ket_qua.md#thong-tin-de-tai).
+- [x] Hiển thị tên đề tài, họ tên và MSSV của ba thành viên nhóm 6 ở mọi màn hình. [Kiểm tra bốn kích thước cửa sổ, trợ giúp và tạm dừng](../tests/stage/test_navigation.py).
 
 - [x] Kiểm tra cọ vẽ và cọ mặt nạ khi nhả chuột trong F1, khi đổi cửa sổ và khi mất sự kiện nhả. Kiểm tra lưu, mở lại nhân vật trên Windows. [Kết quả kiểm tra](../docs/experiments/2026-12-22/app_review/ket_qua.md).
 
-Đã kiểm tra giữ điểm người dùng sửa khi quay lại mặt nạ, dịch khớp bằng phím và hoàn tác. [Kiểm thử giao diện](../tests/stage/test_navigation.py) dùng sự kiện PyGame. [Kiểm thử né vật cản](../tests/stage/test_webcam_preview.py) xác nhận vật, điểm và thời gian trò chơi đứng yên nếu thiếu hông. Xem [tài liệu bàn giao](../docs/report/Report.md#ban-giao). Dữ liệu ảnh giấy vẫn là mẫu mô phỏng.
+Đã kiểm tra giữ điểm người dùng sửa khi quay lại mặt nạ, dịch khớp bằng phím và hoàn tác. [Kiểm thử giao diện](../tests/stage/test_navigation.py) dùng sự kiện PyGame. [Kiểm thử né vật cản](../tests/stage/test_webcam_preview.py) xác nhận vật, điểm và thời gian trò chơi đứng yên nếu thiếu hông. Xem [tài liệu bàn giao](../docs/report/Report_SketchMotion.docx). Dữ liệu ảnh giấy vẫn là mẫu mô phỏng.
+
+[Kiểm tra tích hợp ngày 23/12/2026](../docs/experiments/2026-12-23/kiem_tra_tich_hop/ket_qua.md). Ảnh giấy mô phỏng sau tiền xử lý có 35.075 pixel thuộc nhân vật. Lượt né tự động vượt 23 thùng và kết thúc sau 3 lần va chạm.
+
+- [x] 24/12/2026. Tách ảnh trước khi thu nhỏ, bảo toàn viền alpha, lưu PNG theo kích thước gốc và bỏ thẻ cầu thủ khỏi trang chủ. [Đối chiếu trên COCO](../tests/README.md#ảnh-chụp-toàn-thân).
+
+- [x] 24/12/2026. Xét kết cấu trong ảnh khi phông trơn để giữ tay áo sáng và dùng đúng nhánh nhận khớp. [Kiểm tra ảnh nền trắng và chế độ giấy](../tests/character/test_subject_mask.py).
+
+- [x] 25/12/2026. Giữ áo trắng trước phông sáng khi có đủ nếp vải và đường biên. [Kiểm thử tách ảnh](../tests/character/test_subject_mask.py). [Đối chiếu 300 ảnh ATR](../tests/README.md#kiểm-tra-lại-300-ảnh).

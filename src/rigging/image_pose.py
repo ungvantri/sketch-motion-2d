@@ -154,7 +154,7 @@ def _center_joint(mask, start, joint, end):
     return tuple(map(float, point + offset * normal))
 
 
-def _assemble(points, scores, mask, box, neck):
+def _assemble(points, scores, mask, box, neck, *, photo=False):
     _, y, w, h = box
     if (
         not np.isfinite(points).all()
@@ -166,10 +166,13 @@ def _assemble(points, scores, mask, box, neck):
     shoulders, hips = points[5:7], points[11:13]
     center = shoulders.mean(axis=0)
     root = hips.mean(axis=0)
+    # Người quay nghiêng hoặc co chân có vai gần nhau và cổ chân ở cao.
+    # Chỉ nới giới hạn khi cả vai và hông đều được nhận diện rõ.
+    side_view = photo and scores[[5, 6, 11, 12]].min() >= 0.32
     if (
-        abs(shoulders[0, 0] - shoulders[1, 0]) < 0.08 * w
-        or root[1] - center[1] < h * 0.12
-        or points[15:17, 1].mean() < root[1] + 0.12 * h
+        abs(shoulders[0, 0] - shoulders[1, 0]) < (0.025 if side_view else 0.08) * w
+        or root[1] - center[1] < h * (0.08 if side_view else 0.12)
+        or points[15:17, 1].mean() < root[1] + (0.025 if side_view else 0.12) * h
         or (neck is not None and center[1] < neck - h * 0.04)
     ):
         return None
@@ -202,7 +205,7 @@ def _assemble(points, scores, mask, box, neck):
             if not (0 <= px < mask.shape[1] and 0 <= py < mask.shape[0] and mask[int(py), int(px)]):
                 d = np.square(xs - px) + np.square(ys - py)
                 nearest = d.argmin()
-                if d[nearest] > (0.12 * h) ** 2:
+                if d[nearest] > ((0.17 if side_view else 0.12) * h) ** 2:
                     return None
                 px, py = xs[nearest], ys[nearest]
                 uncertain.append(key)
@@ -219,7 +222,9 @@ def _assemble(points, scores, mask, box, neck):
     result["head_top"] = (float(center[0]), float(min(top + 2, ny - 2)))
     for a, b in (("shoulder", "elbow"), ("elbow", "wrist"), ("hip", "knee"), ("knee", "ankle")):
         for side in ("l", "r"):
-            if np.linalg.norm(np.subtract(result[a + "_" + side], result[b + "_" + side])) < h * 0.025:
+            start = result[f"{a}_{side}"]
+            end = result[f"{b}_{side}"]
+            if np.linalg.norm(np.subtract(start, end)) < h * (0.015 if side_view else 0.025):
                 return None
     for side in ("l", "r"):
         for a, pivot, b in (("shoulder", "elbow", "wrist"), ("hip", "knee", "ankle")):
@@ -231,12 +236,18 @@ def _assemble(points, scores, mask, box, neck):
         upper = np.linalg.norm(np.subtract(result[f"shoulder_{side}"], result[f"elbow_{side}"]))
         forearm = np.linalg.norm(np.subtract(result[f"elbow_{side}"], result[f"wrist_{side}"]))
         if max(upper, forearm) > 3 * min(upper, forearm):
-            return None
+            if not side_view or max(upper, forearm) > 5 * min(upper, forearm):
+                return None
+            uncertain.extend((f"elbow_{side}", f"wrist_{side}"))
     return JointEstimate(result, "RTMPose", "Đã nhận diện khung xương", tuple(dict.fromkeys(uncertain)))
 
 
 def estimate_joints(drawing, mask, model=MODEL):
     """Kết quả luôn cho biết cách ước lượng. Không mở webcam hay gửi ảnh ra ngoài."""
+    soft = np.any((mask > 0) & (mask < 255))
+    if soft and np.any(mask >= 96):
+        # Mép tóc hoặc bóng mờ không quyết định hộp bao và tâm khớp.
+        mask = cv2.compare(mask, 96, cv2.CMP_GE)
     _, _, w, h = box = cv2.boundingRect(mask)
     if not w:
         raise ValueError("Mặt nạ trống. Hãy tô vùng nhân vật.")
@@ -247,16 +258,30 @@ def estimate_joints(drawing, mask, model=MODEL):
         try:
             session = _session(model)
             reason = "AI chưa nhận rõ tư thế"
+            candidate = None
             for probe, bounds, neck in _pose_inputs(drawing, mask, box):
                 points, scores = _predict(session, probe, bounds)
-                result = _assemble(points, scores, mask, box, neck)
+                result = _assemble(points, scores, mask, box, neck, photo=soft)
                 if result:
-                    return result
+                    if not soft or len(result.uncertain) < 2:
+                        return result
+                    candidate = result
+                    break
+            if soft:
+                # Nếu tách nền làm mất dấu cổ tay, thử lại trên ảnh màu.
+                # Mọi điểm vẫn phải qua kiểm tra hình học và mặt nạ cũ.
+                points, scores = _predict(session, drawing[..., :3], box)
+                raw = _assemble(points, scores, mask, box, None, photo=True)
+                if raw and (not candidate or len(raw.uncertain) < len(candidate.uncertain)):
+                    return raw
+                if candidate:
+                    return candidate
         except Exception as exc:  # noqa: BLE001 - ONNX Runtime dùng các lớp lỗi riêng khi thiếu DLL hoặc sai tệp.
             logger.warning("Không thể chạy RTMPose: %s", exc)
             reason = "Không mở được mô hình"
     try:
-        return JointEstimate(suggest_joints(mask), "Mặt nạ", reason)
+        joints = suggest_joints(mask)
+        return JointEstimate(joints, "Mặt nạ", reason, tuple(joints) if soft else ())
     except ValueError:
         template = fit_template(box)
         return JointEstimate(template, "Khung mẫu", "Hãy chỉnh khớp theo hình vẽ", tuple(template))

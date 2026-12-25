@@ -3,6 +3,8 @@ opencv-contrib-python>=4.8
 pygame>=2.5
 imageio-ffmpeg>=0.5.1,<1
 pytest>=8.0
-onnxruntime>=1.18
-# Chỉ cần khi dùng webcam
+onnxruntime>=1.20
+# Chuyển nhánh phân vùng BodyPix khi tải trọng số lần đầu
+onnx>=1.17
+# Định vị người trong ảnh tĩnh, video và webcam
 mediapipe>=0.10

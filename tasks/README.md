@@ -1,6 +1,6 @@
 # Phân công SketchMotion · Nhóm 6
 
-[Hướng dẫn chạy](../README.md#chay-thu) · [Các ca kiểm tra](../tests/README.md) · [Báo cáo nhóm](../docs/report/Report.md)
+[Hướng dẫn chạy](../README.md#chay-thu) · [Các ca kiểm tra](../tests/README.md) · [Báo cáo nhóm](../docs/report/Report_SketchMotion.docx)
 
 | Thành viên và checklist | Kỹ thuật xử lý ảnh | Phần ứng dụng |
 | --- | --- | --- |

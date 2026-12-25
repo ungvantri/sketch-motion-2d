@@ -4,7 +4,6 @@ import cv2
 import numpy as np
 
 from src.rendering.affine import part_matrix, warp_part_roi
-from src.rendering.relief import cast_shadow
 
 ALPHA_THRESHOLD = 10
 
@@ -31,7 +30,25 @@ def alpha_over(background, layer_bgra):
     return out.astype(np.uint8)
 
 
-def render_character(parts, skeleton, joints, deltas, background, *, forearms=None, camera=None):
+def _contact_shifts(parts, skeleton, deltas):
+    """Bù chênh lệch giữa hai phép xoay tại mép chung, truyền xuống các xương con."""
+    shifts = {}
+    for bone in skeleton.bones:
+        name, parent = bone["name"], bone["parent"]
+        if name not in parts:
+            continue
+        offset = parts[name].contact
+        if offset is not None and parent in parts:
+            # Tại tư thế gốc hoặc khi hai lớp xoay cùng góc, hiệu hai ma trận bằng 0.
+            a, b = np.radians([deltas[parent], deltas[name]])
+            s, c = np.sin(a) - np.sin(b), np.cos(a) - np.cos(b)
+            shifts[name] = np.array([[c, -s], [s, c]]) @ offset + shifts.get(parent, 0)
+        elif parent in shifts:
+            shifts[name] = shifts[parent]
+    return shifts
+
+
+def render_character(parts, skeleton, joints, deltas, background, *, forearms=None):
     """Biến dạng từng ảnh con theo tư thế mới rồi ghép lên nền.
 
     Trả về khung BGR và alpha toàn thân. Khi chơi đập chuột, giữ cả vùng alpha
@@ -41,35 +58,26 @@ def render_character(parts, skeleton, joints, deltas, background, *, forearms=No
     frame = background.copy()
     union = np.zeros((h, w), np.uint8)
     bone = {b["name"]: b for b in skeleton.bones}
+    shifts = _contact_shifts(parts, skeleton, deltas)
 
-    order = DRAW_ORDER
-    if camera is not None:
-        planes = {name: camera.plane(b, joints) for name, b in bone.items()}
-        # Chân ở sau quần và tay ở trước áo. Trong mỗi nhóm, vẽ lớp xa trước.
-        def depth(name):
-            return planes[name][1]
-
-        order = sorted(order[:4], key=depth) + order[4:6] + sorted(order[6:], key=depth)
-    for name in order:
+    for name in DRAW_ORDER:
         if name not in parts:
             continue
         part, b = parts[name], bone[name]
-        M = part_matrix(part.anchor, joints[b["start"]], deltas[name])
-        texture = part.premultiplied
-        if camera is not None:
-            plane, z = planes[name]
-            M = plane @ np.vstack((M, (0, 0, 1)))
-            texture = part.relief.surface(part.image, deltas[name], camera, z)
+        texture, anchor = part.premultiplied, part.anchor
+        if part.shoulder is not None:
+            texture, anchor = part.shoulder.deform(
+                texture, anchor, deltas[name], deltas["torso"]
+            )
+        M = part_matrix(anchor, joints[b["start"]], deltas[name])
+        if name in shifts:
+            M[:, 2] += shifts[name]
         warped = warp_part_roi(texture, M, w, h, premultiplied=True)
         if warped is None:
             continue
         layer, x0, y0 = warped
-        if camera is not None:
-            layer, x0, y0 = part.relief.extrude(layer, x0, y0, camera, w)
         ys, xs = slice(y0, y0 + layer.shape[0]), slice(x0, x0 + layer.shape[1])
         opacity = cv2.extractChannel(layer, 3)
-        if camera is not None and (name in ("head", "torso") or "arm" in name):
-            cast_shadow(frame, union, opacity, x0, y0)
         inverse = cv2.bitwise_not(opacity)
         # Màu lớp đã nhân alpha trước nội suy. Chỉ cần làm mờ nền và cộng lớp.
         view = frame[ys, xs]

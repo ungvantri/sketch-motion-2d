@@ -69,8 +69,73 @@ def test_large_head_and_jersey_stay_on_body_after_import():
         ]
     )
     assert np.count_nonzero(body & (arms >= 128)) < 40
+    assert np.count_nonzero(body & (legs >= 128)) < 30
     assert np.count_nonzero(body & (img[..., 2] > 110) & (legs >= 128)) < 15
     assert arms[237, 60] and arms[237, 340] and legs[438, 168] and legs[438, 232]
+
+
+@pytest.mark.parametrize("shirt", [WHITE, (20, 54, 170)])
+def test_imported_layers_and_automatic_cuts(shirt):
+    image = draw_character(shirt)
+    rgba = make_rgba(image, character_mask(image))
+    skel = Skeleton(REST_JOINTS)
+    parts = cut_parts(rgba, skel)
+    assert set(parts) == set(DRAW_ORDER)
+    for part in parts.values():
+        assert cv2.connectedComponents(part.image[..., 3])[0] == 2
+    bg = np.zeros_like(rgba[..., :3])
+    frame, alpha = render_character(parts, skel, *skel.pose(), bg)
+    assert np.array_equal(alpha, rgba[..., 3])
+    assert np.array_equal(frame[alpha > 0], rgba[..., 2::-1][alpha > 0])
+    for side in "lr":
+        for joint, name in (("wrist", "forearm"), ("ankle", "shin")):
+            x, y = REST_JOINTS[f"{joint}_{side}"]
+            a = full_alpha(alpha.shape, parts[f"{name}_{side}"])
+            assert a[round(y), round(x)] == 255
+
+
+def test_diagonal_sleeve_does_not_pull_the_shirt_below_the_armpit():
+    mask = np.zeros((500, 400), np.uint8)
+    cv2.rectangle(mask, (156, 161), (244, 299), 255, -1)
+    joints = dict(REST_JOINTS, elbow_l=(112, 230), wrist_l=(60, 237))
+    cv2.line(mask, joints["shoulder_l"], joints["elbow_l"], 255, 20)
+    cv2.line(mask, joints["elbow_l"], joints["wrist_l"], 255, 20)
+    rgba = make_rgba(np.full((500, 400, 3), 140, np.uint8), mask)
+    parts = cut_parts(rgba, Skeleton(joints))
+    arm = full_alpha(mask.shape, parts["upper_arm_l"])
+    assert arm[225, 118] and not arm[225:238, 156:168].any()
+    assert full_alpha(mask.shape, parts["torso"])[230, 156] == 255
+
+
+def test_contact_stays_together_and_does_not_move_the_rest_pose():
+    from src.rendering.compositor import _contact_shifts
+
+    drawing = draw_character()
+    mask = character_mask(drawing)
+    mask[mask > cv2.erode(mask, None)] = 150
+    skel = Skeleton(REST_JOINTS)
+    rgba = make_rgba(drawing, mask)
+    parts = cut_parts(rgba, skel)
+    parts["upper_arm_l"].contact = np.array([5., 0.])
+    frame, alpha = render_character(parts, skel, *skel.pose(), np.zeros_like(drawing))
+    assert np.array_equal(alpha, mask)
+    assert np.array_equal(frame[mask == 255], drawing[mask == 255])
+    deltas = {b["name"]: 0.0 for b in skel.bones}
+    deltas["upper_arm_l"] = deltas["forearm_l"] = 90.0
+    shifts = _contact_shifts(parts, skel, deltas)
+    assert np.allclose(shifts["upper_arm_l"], (5., -5.))
+    assert np.allclose(shifts["forearm_l"], shifts["upper_arm_l"])
+
+
+def test_manual_assignment_moves_only_the_painted_area():
+    drawing = draw_character()
+    rgba = make_rgba(drawing, character_mask(drawing))
+    edits = np.zeros_like(rgba[..., 3])
+    edits[180:188, 139:145] = 1  # Tô lại cho thân áo
+    parts = cut_parts(rgba, Skeleton(REST_JOINTS), edits=edits)
+    upper = full_alpha(edits.shape, parts["upper_arm_l"])
+    assert upper[182, 138] == 255 and upper[182, 141] == 0
+    assert full_alpha(edits.shape, parts["torso"])[182, 141] == 255
 
 
 def test_gloves_stay_on_lowered_arms_after_flattening_mochi():

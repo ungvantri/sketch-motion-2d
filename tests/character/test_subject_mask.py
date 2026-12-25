@@ -18,6 +18,16 @@ def scene():
     return cv2.resize(load_image(BACKGROUNDS / "valley.png")[..., :3], (240, 400))
 
 
+def test_studio_texture_on_white_background_is_distinct_from_paper():
+    image = np.full((400, 300, 3), 245, np.uint8)
+    rng = np.random.default_rng(32)
+    cloth = rng.integers(20, 225, (30, 12, 3), np.uint8)
+    image[45:355, 90:210] = cv2.resize(cloth, (120, 310))
+    mask = np.zeros(image.shape[:2], np.uint8)
+    assert subject_mask.needs_subject(image, mask)
+    assert not subject_mask.needs_subject(image, mask, paper=True)
+
+
 @pytest.mark.parametrize("photo", [False, True])
 def test_scene_uses_unfiltered_content_and_never_selects_padding(monkeypatch, photo):
     image = scene()
@@ -27,16 +37,67 @@ def test_scene_uses_unfiltered_content_and_never_selects_padding(monkeypatch, ph
     def infer(content):
         seen.append(content.copy())
         result = np.zeros(content.shape[:2], np.uint8)
-        result[40:460, 40:260] = 255
+        result[40:360, 40:200] = 255
         return result
 
     monkeypatch.setattr(preparation, "subject_mask", infer)
     item = preparation.prepare_image(image, photo=photo)
     assert item.bounds == (50, 0, 300, 500)
-    assert len(seen) == 1 and np.array_equal(seen[0], item.drawing[:, 50:350])
+    assert len(seen) == 1 and np.array_equal(seen[0], image)
     assert item.mask[200, 200] == 255 and not item.mask[:, :50].any()
     assert not item.mask[:, 350:].any()
     assert np.array_equal(image, saved)
+
+
+def test_keep_source_resolution_soft_edges_and_user_edits(monkeypatch, tmp_path):
+    image = cv2.resize(scene(), (720, 1200))
+    alpha = np.zeros(image.shape[:2], np.uint8)
+    alpha[70:1180, 100:500] = 255
+    alpha[70:1180, 99] = 96
+    monkeypatch.setattr(preparation, "subject_mask", lambda _: alpha.copy())
+    item = preparation.prepare_image(image)
+    assert np.array_equal(item.cutout()[..., 3], alpha)
+    item.mask[200:205, 200:205] = 0
+    png = load_image(item.save_cutout(tmp_path))
+    assert png.shape == (1200, 720, 4)
+    assert png[200, 99, 3] == 96
+    assert not png[485, 365, 3]
+    p = open_character()
+    p.prepared, p.origin = item, "file"
+    loaded = load_character(save_character(p, p.scene, tmp_path))
+    assert np.array_equal(loaded.prepared.cutout(), png)
+    assert np.array_equal(loaded.prepared.mask, item.mask)
+
+
+def test_extra_person_removed_without_losing_hair_or_fingertips():
+    image = np.zeros((360, 320, 3), np.uint8)
+    person = np.zeros(image.shape[:2], np.uint8)
+    person[50:330, 80:150] = 255
+    person[120:136, 26:202] = 255
+    detail = person.copy()
+    detail[50:330, 230:300] = 255
+    alpha = subject_mask._main_alpha(subject_mask._combine(detail, person), image)
+    assert not alpha[:, 225:].any()
+    assert alpha[128, 28] and alpha[128, 199] and alpha[328, 114]
+    person[49, 110:140] = 65
+    assert subject_mask._main_alpha(subject_mask._combine(person, person), image)[49, 118] == 65
+
+
+@pytest.mark.parametrize("channels", [(), (1,)])
+def test_person_guide_is_a_plane_even_with_channel_axis(monkeypatch, channels):
+    from pathlib import Path
+    from types import SimpleNamespace
+
+    pytest.importorskip("mediapipe")
+    image = np.zeros((130, 240, 3), np.uint8)
+    guide = np.zeros((130, 240, *channels), np.float32)
+    guide[10:120, 80:160] = 1
+    result = SimpleNamespace(segmentation_masks=[SimpleNamespace(numpy_view=lambda: guide)])
+    monkeypatch.setattr(subject_mask, "WEBCAM_MODEL", Path(__file__))
+    monkeypatch.setattr(subject_mask, "_locator", lambda: SimpleNamespace(detect=lambda _: result))
+    plane = subject_mask._person_map(image)
+    assert plane.shape == image.shape[:2] and plane[60, 100] == 255
+    assert subject_mask._main_alpha(plane, image)[60, 100] == 255
 
 
 def test_paper_transparent_png_and_saved_character_skip_the_model(monkeypatch, tmp_path):
