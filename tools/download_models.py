@@ -2,11 +2,21 @@
 
 import hashlib
 import io
+import sys
 import urllib.request
 import zipfile
 
 from src.model_files import SHA256
-from src.paths import MODEL_DIR, RTMPOSE_MODEL, SUBJECT_MODEL, WEBCAM_MODEL
+from src.paths import (
+    CLOTHING_MODEL,
+    DETAIL_MODEL,
+    MODEL_DIR,
+    PART_MODEL,
+    RTMPOSE_MODEL,
+    SKIN_MODEL,
+    SUBJECT_MODEL,
+    WEBCAM_MODEL,
+)
 
 WEBCAM_URL = (
     "https://storage.googleapis.com/mediapipe-models/pose_landmarker/"
@@ -17,6 +27,28 @@ POSE_URL = (
     "rtmpose-m_simcc-body7_pt-body7_420e-256x192-e48f03d0_20230504.zip"
 )
 MODELS = {
+    CLOTHING_MODEL.name: (
+        (
+            "https://huggingface.co/pirocheto/schp-lip-20/resolve/"
+            "7c0028fe34dcd8bd534ffa291a9086cdc856e4a9/onnx/schp-lip-20-int8-static.onnx"
+        ),
+        SHA256[CLOTHING_MODEL.name],
+    ),
+    PART_MODEL.name: (None, SHA256[PART_MODEL.name]),
+    SKIN_MODEL.name: (
+        (
+            "https://storage.googleapis.com/mediapipe-models/image_segmenter/"
+            "selfie_multiclass_256x256/float32/1/selfie_multiclass_256x256.tflite"
+        ),
+        SHA256[SKIN_MODEL.name],
+    ),
+    DETAIL_MODEL.name: (
+        (
+            "https://huggingface.co/AssetFurnace/birefnet-lite-onnx/resolve/"
+            "7d8f1d2b2bb8ece3c6feeefc1a10682fd5de53b0/birefnet-lite-1024.onnx"
+        ),
+        SHA256[DETAIL_MODEL.name],
+    ),
     SUBJECT_MODEL.name: (
         "https://github.com/danielgatis/rembg/releases/download/v0.0.0/u2netp.onnx",
         SHA256[SUBJECT_MODEL.name],
@@ -33,9 +65,14 @@ def main():
         if path.is_file() and hashlib.sha256(path.read_bytes()).hexdigest() == expected:
             print("Đã có", name)
             continue
-        with urllib.request.urlopen(url, timeout=90) as stream:
-            data = stream.read()
-        if url.endswith(".zip"):
+        if url is None:
+            from tools.bodypix import download_parts
+
+            data = download_parts()
+        else:
+            with urllib.request.urlopen(url, timeout=90) as stream:
+                data = stream.read()
+        if url and url.endswith(".zip"):
             with zipfile.ZipFile(io.BytesIO(data)) as archive:
                 data = archive.read(next(k for k in archive.namelist() if k.endswith("/end2end.onnx")))
         if hashlib.sha256(data).hexdigest() != expected:
@@ -47,4 +84,6 @@ def main():
 
 
 if __name__ == "__main__":
+    if sys.platform == "win32" and hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")
     main()

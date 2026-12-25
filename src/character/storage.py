@@ -16,8 +16,8 @@ from src.character.mochi import mochi
 from src.character.preparation import WORK_SIZE
 from src.character.project import Project, prepare_drawing
 from src.paths import SAVED_CHARACTERS
-from src.rendering.perspective import MAX_YAW, StageView
 from src.rendering.scenery import SCENES, STAGE_SIZE, CustomBackground
+from src.rigging.body_parts import PART_NAMES
 from src.rigging.image_pose import JointEstimate
 from src.rigging.skeleton import BONE_TABLE
 
@@ -36,7 +36,7 @@ def _encode(image):
     return base64.b64encode(png).decode("ascii")
 
 
-def _decode(text, *, mask=False, size=None):
+def _decode(text, *, mask=False, parts=False, size=None):
     raw = base64.b64decode(text, validate=True)
     if len(raw) < 24 or not raw.startswith(bytes.fromhex("89504e470d0a1a0a0000000d49484452")):
         raise ValueError("Dữ liệu ảnh không hợp lệ.")
@@ -46,10 +46,12 @@ def _decode(text, *, mask=False, size=None):
     image = cv2.imdecode(np.frombuffer(raw, dtype=np.uint8), cv2.IMREAD_UNCHANGED)
     if image is None or image.dtype != np.uint8:
         raise ValueError("Không đọc được ảnh.")
-    if mask:
+    if parts:
+        if image.ndim != 2 or image.max() > len(PART_NAMES):
+            raise ValueError("Mã bộ phận không hợp lệ.")
+    elif mask:
         if (
             image.ndim != 2
-            or not np.all((image == 0) | (image == 255))
             or min(cv2.boundingRect(image)[2:]) < 2
         ):
             raise ValueError("Mặt nạ không hợp lệ.")
@@ -82,14 +84,16 @@ def save_character(project, scene, folder=None):
         "format": "SketchMotion/1",
         "origin": project.origin,
         "photo": item.photo,
-        "depth": project.view.enabled,
-        "yaw": project.view.yaw,
         "original": _encode(item.original),
         "mask": _encode(item.mask),
         "joints": _joints(project.joints, edited=True),
         "suggested": _joints(project.estimate.joints, edited=False),
         "uncertain": list(project.estimate.uncertain),
     }
+    if item.source_alpha is not None:
+        data["source_alpha"] = _encode(item.source_alpha)
+    if project.part_edits is not None and project.part_edits.any():
+        data["part_edits"] = _encode(project.part_edits)
     if isinstance(scene, CustomBackground):
         data["scene"] = "custom"
         data["background"] = _encode(scene.bgr)
@@ -143,19 +147,19 @@ def load_character(path):
         if item.drawing.shape[2] == 4 and np.any((mask > 0) & (item.drawing[..., 3] == 0)):
             raise ValueError
         item.mask = mask
+        if "source_alpha" in data:
+            item.source_alpha = _decode(data["source_alpha"], mask=True, size=original.shape[1::-1])
+        edits = None
+        if "part_edits" in data:
+            edits = _decode(data["part_edits"], parts=True, size=WORK_SIZE)
+            if np.any(edits[mask == 0]):
+                raise ValueError("Nét sửa nằm ngoài nhân vật.")
         joints = _joints(data["joints"], edited=True)
         suggested = _joints(data["suggested"], edited=False)
         uncertain = tuple(data["uncertain"])
         if not set(uncertain) <= JOINT_NAMES:
             raise ValueError
         estimate = JointEstimate(suggested, "Đã lưu", "Đã khôi phục các khớp", uncertain)
-        depth, yaw = data.get("depth", False), data.get("yaw")
-        if not isinstance(depth, bool) or (
-            yaw is not None and (
-                not isinstance(yaw, Real) or isinstance(yaw, bool) or not -MAX_YAW <= yaw <= MAX_YAW
-            )
-        ):
-            raise ValueError
-        return Project(item, origin, estimate, joints, scene=scene, view=StageView(depth, yaw))
+        return Project(item, origin, estimate, joints, scene=scene, part_edits=edits)
     except (KeyError, TypeError, ValueError, OverflowError, RecursionError, cv2.error) as err:
         raise ValueError("Tệp nhân vật bị lỗi hoặc không đúng phiên bản.") from err

@@ -10,8 +10,14 @@ from src.character.image_io import load_image
 from src.games.autoplayer import BotSource
 from src.motion.mouse import MouseSource
 from src.motion.presets import PresetSource, load_motion
-from src.paths import EXPECTED, GAME_SPRITES, MOCHI_IMAGE, MOCHI_LAYERS, MOTIONS
-from src.rigging.mask_pose import suggest_joints
+from src.paths import (
+    EXPECTED,
+    GAME_SPRITES,
+    MOCHI_IMAGE,
+    MOCHI_LAYERS,
+    MOTIONS,
+)
+from src.rigging.mask_pose import REST_JOINTS, suggest_joints
 from src.stage.headless import run_headless
 from src.stage.session import StageSession
 from tools.sample_drawings import draw_character
@@ -38,6 +44,11 @@ def test_mouse_reaches_target_and_scores_once(app):
     a, r, v = src.get(app, 0, target, {})
     app.step(a, r, v)
     assert app.game.score == 1
+    side, = v
+    other = "l" if side == "r" else "r"
+    assert app.joints[f"wrist_{other}"] == pytest.approx(
+        app.skel.rest[f"wrist_{other}"] + (r - app.skel.rest["hip"])
+    )
     for _ in range(20):  # giữ chuột tại chỗ cũ
         a, r, v = src.get(app, 0, target, {})
         app.step(a, r, v)
@@ -49,6 +60,50 @@ def test_arrow_keys_move_character(app):
     _, r0, _ = src.get(app, 0, None, {})
     _, r1, _ = src.get(app, 0, None, {"right": 1})
     assert r1[0] > r0[0]
+
+
+def test_mouse_preview_keeps_imported_pose_and_alpha():
+    drawing = draw_character()
+    mask = character_mask(drawing)
+    mask.flat[np.flatnonzero(mask)[0]] = 112
+    joints = dict(REST_JOINTS, hip=(200.41, 300.25), elbow_l=(108.5, 182.4))
+    app = StageSession(drawing, joints, mask)
+    source = MouseSource(app)
+    for cursor in (None, (420, 230), (205, 490)):
+        app.step(*source.get(app, 0, cursor, {}))
+        offset = np.subtract(app.root0, joints["hip"])
+        for name, point in joints.items():
+            assert app.joints[name] == pytest.approx(point + offset)
+        x, y = np.rint(offset).astype(int)
+        expected = np.zeros_like(app.last_alpha)
+        rows, cols = mask.nonzero()
+        expected[y + rows, x + cols] = mask[rows, cols]
+        assert np.array_equal(app.last_alpha, expected)
+
+
+def test_drag_keeps_elbow_bend_and_grab_offset():
+    joints = dict(REST_JOINTS, elbow_r=(290, 161))
+    app = StageSession(draw_character(), joints)
+    source = MouseSource(app)
+    app.step(*source.get(app, 0, None, {}))
+    initial = app.joints
+    grab = np.add(initial["wrist_r"], (11, 4))
+    source.begin_drag(app, grab)
+    source.move_drag(app, grab + (-2, 1))
+    source.end_drag()
+    app.step(*source.get(app, 0, None, {}))
+    assert app.joints["wrist_r"] == pytest.approx(np.add(initial["wrist_r"], (-2, 1)))
+    assert np.linalg.norm(np.subtract(initial["elbow_r"], app.joints["elbow_r"])) < 5
+    assert app.joints["wrist_l"] == initial["wrist_l"]
+
+
+@pytest.mark.parametrize("name", ["wave", "curl"])
+def test_one_arm_preset_leaves_other_arm_in_original_pose(app, name):
+    pose = PresetSource(app, selected=name).get(app, 0.5, None, {})
+    app.step(*pose)
+    offset = app.root0 - app.skel.rest["hip"]
+    for joint in ("elbow_l", "wrist_l"):
+        assert app.joints[joint] == pytest.approx(app.skel.rest[joint] + offset)
 
 
 def test_obstacles_restart_with_first_frame(app):
@@ -141,3 +196,16 @@ def test_preset_arms_and_side_steps(app):
     right = preset.get(app, 9.75, None, {})[1]
     left = preset.get(app, 11.25, None, {})[1]
     assert left[0] < app.root0[0] < right[0] and left[1] == right[1]
+
+
+@pytest.mark.parametrize("sample", ["drawing", "mochi"])
+def test_keep_shoes_and_hands_inside_stage(sample, app):
+    if sample == "mochi":
+        from src.character.mochi import MOCHI_JOINTS, mochi
+
+        app = StageSession(mochi(), MOCHI_JOINTS, sample=True)
+    for name in ("step", "jump", "jacks"):
+        src = PresetSource(app, selected=name)
+        for t in (0, 0.2, 0.6, 0.75, 0.8):
+            app.step(*src.get(app, t, None, {}))
+            assert not app.last_alpha[[0, -1]].any(), (sample, name, t)

@@ -22,7 +22,6 @@ from src.editor.controls import (
 )
 from src.ui.display import bgr_to_surface
 from src.ui.file_dialog import select_path as _select_path
-from src.ui.project_info import draw_project_info
 from src.ui.studio import (
     ACCENT,
     INK,
@@ -120,7 +119,9 @@ def welcome(ui):
     icon(s, "play", r.x + 23, r.centery, ACCENT, 21)
     label(s, "Dùng mẫu Mochi", r.x + 46, r.centery, 17, INK, 750)
     keycap(s, "M", r.right - 27, r.centery)
-    draw_project_info(s)
+    rule(s, 639, 84, 1116)
+    label(s, "Ảnh phù hợp", 84, 682, 17, INK, 750)
+    label(s, "Một người, thấy trọn bàn tay và bàn chân. Để tay cách thân và hai chân cách nhau.", 255, 682, 16, MUTED)
     ui.finish(OPEN_HINTS + [("Enter", "Bắt đầu vẽ"), ("M", "Dùng mẫu Mochi")])
 
 

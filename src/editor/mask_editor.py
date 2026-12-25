@@ -1,5 +1,7 @@
 """Tô, xóa và đối chiếu mặt nạ với ảnh gốc hoặc ảnh đã lọc."""
 
+from concurrent.futures import ThreadPoolExecutor
+
 import cv2
 import numpy as np
 import pygame as pg
@@ -20,17 +22,45 @@ from src.editor.controls import (
     preview,
 )
 from src.ui.studio import (
+    ACCENT,
     BG,
     INK,
     LINE,
+    MUTED,
     STAGE,
     Studio,
     box,
+    icon,
     label,
 )
 
 
-def run_mask_screen(screen, drawing, mask, bounds=None, cleaned=None, *, mask_note=""):
+def process_image(screen, fn, *args, **kwargs):
+    """Chạy suy luận ngoài luồng giao diện để Windows vẫn vẽ và nhận sự kiện."""
+    with ThreadPoolExecutor(max_workers=1) as worker:
+        future = worker.submit(fn, *args, **kwargs)
+        start = pg.time.get_ticks()
+        ui = None
+        while not future.done():
+            elapsed = pg.time.get_ticks() - start
+            if elapsed > 180:
+                if ui is None:
+                    ui = Studio(screen)
+                ui.start(1)
+                ui.sidebar("Tách nền", "Đang xử lý ảnh trên máy của bạn.")
+                icon(ui.surface, "photo", 424, 313, ACCENT, 48)
+                label(ui.surface, "Đang tách nhân vật…", 424, 380, 26, INK, 950, "center")
+                label(ui.surface, f"Giữ chi tiết tóc, tay và quần áo   ·   {elapsed / 1000:.1f} s",
+                      424, 422, 16, MUTED, 550, "center")
+                ui.finish()
+                pg.event.pump()
+                if pg.event.peek(pg.QUIT):
+                    raise SystemExit
+            pg.time.wait(30 if ui else 5)
+        return future.result()
+
+
+def run_mask_screen(screen, drawing, mask, bounds=None, cleaned=None, *, mask_note="", prepared=None):
     ui, clock = Studio(screen), pg.time.Clock()
     alpha = drawing[..., 3] if drawing.shape[2] == 4 else None
     views = ["Tách nền", "Ảnh gốc"] + (["Sau lọc"] if cleaned is not None else [])
@@ -58,6 +88,8 @@ def run_mask_screen(screen, drawing, mask, bounds=None, cleaned=None, *, mask_no
         BACK,
         ("Enter", "Nhận diện khung xương"),
     ]
+    if prepared is not None:
+        hints.insert(5, ("S", "Lưu ảnh PNG trong suốt theo kích thước gốc"))
     while True:
         ui.start(1, True)
         s = ui.surface
@@ -93,6 +125,8 @@ def run_mask_screen(screen, drawing, mask, bounds=None, cleaned=None, *, mask_no
             "outline",
             size=14,
         )
+        if prepared is not None:
+            ui.button("save_png", (31, 266, 145, 42), "Lưu PNG  (S)", "folder", "outline", size=14)
         ui.sidebar("Tách nền", "Tô phần cần giữ, xóa phần thừa.")
         ui.options(list(range(len(views))), views, 224, mode)
         ui.options(["freehand", "color"], ["Cọ vẽ", "Theo màu"], 282, tool)
@@ -124,12 +158,26 @@ def run_mask_screen(screen, drawing, mask, bounds=None, cleaned=None, *, mask_no
                 return None
             elif history.handle(action, key):
                 mode, held, sprite = 0, None, None
+            elif prepared is not None and (action == "save_png" or key == pg.K_s):
+                if not np.any(mask):
+                    ui.notify("Mặt nạ đang trống.")
+                    continue
+                try:
+                    path = prepared.save_cutout()
+                    ui.notify(f"Đã lưu outputs/cutouts/{path.name}")
+                except (OSError, ValueError, cv2.error):
+                    ui.notify("Không lưu được PNG. Hãy kiểm tra thư mục outputs.")
             elif action in ("subject", "lines") or key in (pg.K_t, pg.K_n):
                 held, prev = None, None
                 mask_note = ""
                 if action == "subject" or key == pg.K_t:
                     try:
-                        result = subject_mask(drawing[area])
+                        if prepared is None:
+                            result = subject_mask(drawing[area])
+                        elif prepared.source_alpha is not None:
+                            result = prepared.work_alpha()
+                        else:
+                            result = process_image(screen, prepared.infer_subject)
                     except SubjectError as exc:
                         ui.notify(str(exc))
                         continue

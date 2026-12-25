@@ -7,7 +7,8 @@ import pygame as pg
 
 from src.paths import UI
 
-SIZE = (1200, 768)
+WORK_HEIGHT = 768
+SIZE = (1200, WORK_HEIGHT + 96)
 STAGE = pg.Rect(24, 100, 800, 600)
 INK = "#20231F"
 MUTED = "#646660"
@@ -322,6 +323,8 @@ class Studio:
                 self._system_cursors = False
 
     def finish(self, hints=()):
+        from src.ui.project_info import draw_project_info
+
         s = self.surface
         self._sync_cursor()
         if self.message and pg.time.get_ticks() < self.until:
@@ -331,12 +334,12 @@ class Studio:
         if self.help:
             if "home" in self.controls:
                 hints = [*hints, ("Home", "Về màn hình chọn nhân vật")]
-            shade = pg.Surface(SIZE, pg.SRCALPHA)
+            shade = pg.Surface((SIZE[0], WORK_HEIGHT), pg.SRCALPHA)
             shade.fill((29, 30, 22, 108))
             s.blit(shade, (0, 0))
-            row_height = min(46, (SIZE[1] - 176) // max(1, len(hints)))
+            row_height = min(46, (WORK_HEIGHT - 176) // max(1, len(hints)))
             h = 148 + len(hints) * row_height
-            top = (SIZE[1] - h) // 2
+            top = (WORK_HEIGHT - h) // 2
             box(s, (332, top, 536, h), BG, 9, LINE, shadow=True)
             icon(s, "keys", 375, top + 44, INK, 27)
             label(s, "Hướng dẫn nhanh", 402, top + 44, 23, INK, 950)
@@ -347,6 +350,8 @@ class Studio:
                 label(s, key, 423, y, 15, INK, 750, "center", 114)
                 label(s, title, 503, y, 16, limit=338)
             label(s, "Nhấn để đóng", 600, top + h - 34, 15, MUTED, 550, "center")
+        # Vẽ sau cả hộp thoại, bên ngoài sân khấu và vùng điều khiển.
+        draw_project_info(s)
         r = self.viewport
         full = r.size == self.screen.get_size()
         if not full:

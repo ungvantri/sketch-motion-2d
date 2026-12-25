@@ -14,6 +14,7 @@ from src.editor.controls import (
     board,
     preview,
 )
+from src.editor.part_editor import edit_parts
 from src.rigging.skeleton import BONE_TABLE
 from src.ui.studio import (
     ACCENT,
@@ -79,7 +80,7 @@ def _skeleton(ui, editor, flagged, focus):
         label(s, title, x + 29, y, 15, WHITE, 750)
 
 
-def run_joint_screen(screen, drawing, mask, joints, estimate=None):
+def run_joint_screen(screen, drawing, mask, joints, estimate=None, *, part_edits=None):
     ui, clock = Studio(screen), pg.time.Clock()
     if mask is None:
         mask = np.full(drawing.shape[:2], 255, np.uint8)
@@ -103,6 +104,9 @@ def run_joint_screen(screen, drawing, mask, joints, estimate=None):
         ui.start(2, True)
         s = ui.surface
         rect = board(ui, sprite, scale)
+        if part_edits is not None:
+            ui.button("parts", (30, 108, 155, 44), "Sửa đường cắt", "pen", "outline",
+                      bool(part_edits.any()), 14)
         if visible:
             _skeleton(ui, editor, flagged, focus)
         ui.sidebar("Khung xương", "Kéo từng điểm để chỉnh vị trí khớp.")
@@ -149,6 +153,7 @@ def run_joint_screen(screen, drawing, mask, joints, estimate=None):
                 ("Mũi tên", "Dịch 1 px, giữ Shift để dịch 5 px"),
                 ("Z / Y", "Hoàn tác hoặc làm lại"),
                 ("H", "Ẩn hoặc hiện khung xương"),
+                ("C", "Xem và sửa đường cắt bộ phận"),
                 ("R", "Trở về vị trí gợi ý"),
                 BACK,
                 ("Enter", "Bắt đầu điều khiển"),
@@ -166,6 +171,10 @@ def run_joint_screen(screen, drawing, mask, joints, estimate=None):
             elif key == pg.K_BACKSPACE or action == "back":
                 joints.update(editor.result())
                 return None
+            elif part_edits is not None and (key == pg.K_c or action == "parts"):
+                editor.release()
+                dragging = False
+                edit_parts(screen, drawing, mask, editor.joints, part_edits)
             elif history.handle(action, key):
                 editor.release()
                 visible, dragging = True, False

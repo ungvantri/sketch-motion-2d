@@ -16,7 +16,6 @@ def run_headless(app, source, frames, fps=30, save_every=0, save_dir=None, video
         recorder.start(video)
     try:
         for i in range(frames):
-            app.view_time = i / fps
             angles, root, valid = source.get(app, i / fps, None, {})
             frame, text = app.step(
                 angles,

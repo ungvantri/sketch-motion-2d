@@ -32,7 +32,7 @@ Trí phụ trách tách nhân vật thành các bộ phận và ghép lại sau 
 - [x] Chạm rồi giữ tay trên mục tiêu. Kiểm tra điểm chỉ tăng một lần cho lần chạm đó và không tăng khi cổ tay bị che.
 - [x] Lưu ảnh các mặt nạ bộ phận, ảnh phóng to vùng khớp trước và sau làm mềm biên cùng kết quả ghép. Viết phần thực nghiệm về phân vùng và tổng hợp ảnh.
 
-Đối chiếu [Bảng 3.1](../docs/report/Report.md#bang-31), [Bảng 3.2](../docs/report/Report.md#bang-32) và [Bảng 3.3](../docs/report/Report.md#bang-33).
+Đối chiếu [Bảng 3.1](../docs/report/Report_SketchMotion.docx), [Bảng 3.2](../docs/report/Report_SketchMotion.docx) và [Bảng 3.3](../docs/report/Report_SketchMotion.docx).
 
 
 ## Đối chiếu mã và minh chứng
@@ -49,4 +49,16 @@ Các lớp ở bước OpenCV dùng BGRA, ảnh bàn giao từ khâu chuẩn b�
 
 - [x] Bám đường viền ở vai và gấu áo, giới hạn vùng chồng ở khuỷu và gối, đệm mặt khuất của thân. [Kiểm tra màu áo, nét vẽ và alpha](../tests/rigging/test_clothing.py) và [so sánh trước, sau khi xoay](../docs/experiments/2026-12-22/realtime_rigging/ket_qua.md).
 
-Đã [đo tám tình huống](../docs/report/Report.md#bang-49), giữ nhánh mặt nạ ở mẫu áo trắng và sửa cách tìm vùng cổ trên hình đầu to. [Kiểm thử](../tests/rigging/test_image_pose.py) kiểm tra riêng khớp gối bị nhầm sang tay áo, chiều dài hai đoạn tay mất cân đối và tư thế hạ tay. Xem [ảnh gợi ý và điểm tham chiếu](../docs/experiments/2026-12-22/pose_models/khop.png).
+Đã [đo tám tình huống](../docs/report/Report_SketchMotion.docx), giữ nhánh mặt nạ ở mẫu áo trắng và sửa cách tìm vùng cổ trên hình đầu to. [Kiểm thử](../tests/rigging/test_image_pose.py) kiểm tra riêng khớp gối bị nhầm sang tay áo, chiều dài hai đoạn tay mất cân đối và tư thế hạ tay. Xem [ảnh gợi ý và điểm tham chiếu](../docs/experiments/2026-12-22/pose_models/khop.png).
+
+[Kiểm tra tích hợp ngày 23/12/2026](../docs/experiments/2026-12-23/kiem_tra_tich_hop/ket_qua.md). Tám ảnh thử đều tạo được 15 khớp và 10 phần. Sai số trung bình trên năm tư thế Mochi là 11,02 px. Điểm cần chú ý nhất là cổ tay gập, lệch 30,16 px.
+
+- [x] 24/12/2026. Tách vai, nách và gấu áo kể cả khi áo và quần cùng màu. [Kiểm tra phân vùng](../tests/rigging/test_clothing.py) và [sửa, lưu, mở lại đường cắt](../tests/stage/test_navigation.py).
+
+- [x] 24/12/2026. Giữ phần liền theo trục xương, bám khe nách và hiệu chỉnh điểm tiếp xúc trong phép xoay. [Đối chiếu trên COCO](../tests/README.md#ảnh-chụp-toàn-thân).
+
+- [x] 24/12/2026. Đo bề rộng tay áo, ưu tiên khe nách thật và [biến dạng vải quanh vai](../src/rendering/shoulder.py) khi giơ tay. [Kiểm tra đường viền ở sáu kiểu tay áo](../tests/rigging/test_shoulders.py) và độ phủ vai quanh tâm khớp.
+
+- [x] 24/12/2026. Tách tay buông sát áo, giữ ngón tay trước hông và bù phần vải bị che. [Kiểm thử nâng tay](../tests/rigging/test_arm_parsing.py) và [đối chiếu trên ảnh ATR](../tests/README.md#tay-buông-sát-thân).
+
+- [x] 25/12/2026. Tách vải ở vùng hông, giữ liên kết cổ tay và bù vải khi nâng tay. [Kiểm thử các lớp tay](../tests/rigging/test_arm_parsing.py). [Đối chiếu 300 ảnh ATR](../tests/README.md#kiểm-tra-lại-300-ảnh).

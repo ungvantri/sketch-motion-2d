@@ -51,11 +51,7 @@ def warp_part_roi(part_bgra, matrix, out_w, out_h, *, premultiplied=False):
     """
     h, w = part_bgra.shape[:2]
     corners = np.array([[-1, -1], [w, -1], [w, h], [-1, h]], float)
-    perspective = matrix.shape == (3, 3)
-    if perspective:
-        moved = cv2.perspectiveTransform(corners[None], matrix)[0]
-    else:
-        moved = corners @ matrix[:, :2].T + matrix[:, 2]
+    moved = corners @ matrix[:, :2].T + matrix[:, 2]
     x0 = max(int(np.floor(moved[:, 0].min())), 0)
     y0 = max(int(np.floor(moved[:, 1].min())), 0)
     x1 = min(int(np.ceil(moved[:, 0].max())) + 1, out_w)
@@ -63,15 +59,9 @@ def warp_part_roi(part_bgra, matrix, out_w, out_h, *, premultiplied=False):
     if x1 <= x0 or y1 <= y0:
         return None
     shifted = matrix.copy()
-    if perspective:
-        if not premultiplied:
-            raise ValueError("Chiếu phối cảnh cần ảnh con đã nhân alpha.")
-        shifted[:2] -= np.array([[x0], [y0]]) * shifted[2]
-        roi = cv2.warpPerspective(part_bgra, shifted, (x1 - x0, y1 - y0))
+    shifted[:, 2] -= (x0, y0)
+    if premultiplied:
+        roi = cv2.warpAffine(part_bgra, shifted, (x1 - x0, y1 - y0))
     else:
-        shifted[:, 2] -= (x0, y0)
-        if premultiplied:
-            roi = cv2.warpAffine(part_bgra, shifted, (x1 - x0, y1 - y0))
-        else:
-            roi = warp_part(part_bgra, shifted, x1 - x0, y1 - y0)
+        roi = warp_part(part_bgra, shifted, x1 - x0, y1 - y0)
     return roi, x0, y0

@@ -24,7 +24,7 @@ Huân phụ trách chuyển tư thế người dùng thành các ảnh bộ ph�
 
 ## 3. Bàn giao và tích hợp
 
-- [x] Bắt đầu với một ảnh cẳng tay mẫu theo [Hình 3.3](../docs/report/Report.md#hinh-33). Nhận bộ 10 ảnh con, mặt nạ và cây xương từ [Trí](03_Ung_Van_Tri.md) để chạy toàn thân.
+- [x] Bắt đầu với một ảnh cẳng tay mẫu theo [Hình 3.3](../docs/report/Report_SketchMotion.docx). Nhận bộ 10 ảnh con, mặt nạ và cây xương từ [Trí](03_Ung_Van_Tri.md) để chạy toàn thân.
 - [x] Dùng kích thước hiển thị của [Vinh](01_Nguyen_Quang_Vinh.md). Gửi Trí các lớp RGBA đã biến đổi, mặt nạ tương ứng, tọa độ khớp, trạng thái hợp lệ và thời điểm của cùng khung hình.
 
 ## 4. Kiểm tra và minh chứng
@@ -34,7 +34,7 @@ Huân phụ trách chuyển tư thế người dùng thành các ảnh bộ ph�
 - [ ] Kiểm tra bằng webcam thật. Giơ từng tay rồi che một cổ tay. Kiểm tra đúng bên, tay không nhảy về góc ảnh và Trí nhận được trạng thái thiếu dữ liệu để tránh tính điểm giả.
 - [x] Lưu ảnh con trước và sau khi xoay, vị trí điểm neo và chuỗi tọa độ trước và sau làm mượt. Viết phần thực nghiệm về biến dạng và nội suy ảnh.
 
-Đối chiếu [mục 3.2.3 đến 3.2.5](../docs/report/Report.md#muc-32) và [Bảng 3.3](../docs/report/Report.md#bang-33).
+Đối chiếu [mục 3.2.3 đến 3.2.5](../docs/report/Report_SketchMotion.docx) và [Bảng 3.3](../docs/report/Report_SketchMotion.docx).
 
 
 ## Đối chiếu mã và minh chứng
@@ -45,10 +45,15 @@ Các dấu tích phản ánh chức năng đã cài đặt và kiểm tra bằng
 
 ## Đối chiếu ngày 22/12/2026
 
-- [x] Kiểm tra độ phủ quanh điểm neo sau phép xoay và chiếu 2.5D ở góc nhìn −34° và +34°. [Kết quả với bốn góc gập và 12 lựa chọn chuyển động](../docs/experiments/2026-12-22/limb_joints/ket_qua.md).
-
 - [x] Kiểm tra góc và tốc độ của động tác JSON, chạy 13 lựa chọn phát trên tám ảnh, kiểm tra giày khi co gối và giới hạn di chuyển ngang. [Kết quả kiểm tra](../docs/experiments/2026-12-22/app_review/ket_qua.md).
 
 - [x] Tách đọc ảnh và nhận dạng khỏi giao diện, lấy mẫu mới nhất, bỏ qua kết quả quá 200 ms và tăng độ bám khi chuyển động nhanh. [Thử camera giả lập](../tests/motion/test_realtime.py) và [đo lại thời gian dựng hình](../docs/experiments/2026-12-22/realtime_rigging/ket_qua.md). Phần webcam vật lý vẫn chờ kiểm tra.
 
-[PoseDetector](../src/motion/webcam_tracking.py) chạy độc lập với thiết bị. [Phép kiểm tra](../docs/report/Report.md#bang-410) dùng một ảnh người công khai của Google và bộ tọa độ đi kèm. Nhận đủ 12 mốc điều khiển, độ lệch trung bình 5,34 px trên ảnh 1.000 × 667. [Kiểm thử](../tests/stage/test_webcam_preview.py) kiểm tra điểm có độ hiện diện thấp, mất hông và tệp trọng số lỗi. Giữ mục webcam vật lý chưa đánh dấu theo lịch thử riêng của nhóm.
+[PoseDetector](../src/motion/webcam_tracking.py) chạy độc lập với thiết bị. [Phép kiểm tra](../docs/report/Report_SketchMotion.docx) dùng một ảnh người công khai của Google và bộ tọa độ đi kèm. Nhận đủ 12 mốc điều khiển, độ lệch trung bình 5,34 px trên ảnh 1.000 × 667. [Kiểm thử](../tests/stage/test_webcam_preview.py) kiểm tra điểm có độ hiện diện thấp, mất hông và tệp trọng số lỗi. Giữ mục webcam vật lý chưa đánh dấu theo lịch thử riêng của nhóm.
+
+[Kiểm tra tích hợp ngày 23/12/2026](../docs/experiments/2026-12-23/kiem_tra_tich_hop/ket_qua.md). Clip mẫu cho 225 bước sân khấu từ 180 khung nguồn. Cả 225 bước có đủ 12 mốc điều khiển. Kiểm tra webcam vật lý vẫn để riêng.
+
+- [x] 24/12/2026. Chừa chỗ cho mũi giày khi duỗi chân và bàn tay khi bật nhảy. [Kiểm tra biên sân khấu](../tests/stage/test_session.py) và 1.080 khung của ba cầu thủ.
+- [x] 24/12/2026. [Giữ tư thế gốc khi vào Xem thử](../src/motion/mouse.py), kéo riêng từng cổ tay và giữ hướng gập khuỷu. [Kiểm tra động tác kéo tay](../tests/stage/test_session.py) và [thử kéo qua đường giữa](../tests/stage/test_navigation.py).
+
+- [x] 24/12/2026. Nhận khớp lại trên ảnh màu khi mất dấu ở mặt nạ, đánh dấu xương đi qua nền và đối chiếu sai số trên ảnh có nhãn. [Đối chiếu trên COCO](../tests/README.md#ảnh-chụp-toàn-thân).
