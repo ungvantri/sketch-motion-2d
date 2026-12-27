@@ -115,6 +115,17 @@ def _clothing_scores(shape, pixels):
     return result[..., 0], result[..., 1]
 
 
+def hand_near_hip(shoulder, elbow, wrist):
+    """Kể cả khuỷu chếch ra ngoài khi bàn tay chống lên hông."""
+    sx, sy = shoulder
+    ex, ey = elbow
+    wx, wy = wrist
+    if not sy < ey < wy:
+        return False
+    bent = (ex - sx) * (ex - wx) > 0 and abs(wx - sx) < 0.55 * abs(ex - sx)
+    return abs(ex - sx) < (1.45 if bent else 1.0) * (ey - sy)
+
+
 def separate_arms(rgba, rest, x, y, distance, arms):
     """Sửa đường cắt gần tay buông và đánh dấu vải cần giữ khi nối mảnh rời."""
     span = rest["shoulder_r"][0] - rest["shoulder_l"][0]
@@ -125,7 +136,7 @@ def separate_arms(rgba, rest, x, y, distance, arms):
         sx, sy = rest[f"shoulder_{side}"]
         ex, ey = rest[f"elbow_{side}"]
         wx, wy = rest[f"wrist_{side}"]
-        if not (sy < ey < wy and ey - sy > abs(ex - sx) and wy - sy > 0.6 * span):
+        if wy - sy <= 0.6 * span or not hand_near_hip((sx, sy), (ex, ey), (wx, wy)):
             continue
         if (wx - sx) * sign < -0.55 * span:
             continue

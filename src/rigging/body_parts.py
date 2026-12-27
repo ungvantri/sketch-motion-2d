@@ -3,8 +3,16 @@
 import cv2
 import numpy as np
 
-from src.rendering.shoulder import Shoulder
-from src.rigging.part_masks import armpit, body_regions, cover_joints, joint_overlap
+from src.rendering.elbow import Elbow
+from src.rendering.shoulder import PlainSleeve, Shoulder, SpreadShoulder
+from src.rigging.arm_parsing import hand_near_hip
+from src.rigging.part_masks import (
+    arm_layout,
+    body_regions,
+    cover_joints,
+    joint_overlap,
+    level_arm,
+)
 from src.rigging.skeleton import BONE_TABLE
 
 # Mã lưu trong tệp nhân vật. 0 để tự động, 1..10 theo thứ tự xương.
@@ -22,6 +30,9 @@ class Part:
         self.anchor = anchor
         self.contact = None
         self.shoulder = None
+        self.elbow = None
+        self.bent = None
+        self.fist = None
 
 
 def _nearest(bones, rest, x, y):
@@ -58,8 +69,8 @@ def _join_fragments(owner, alpha):
                 owner[area][piece] = np.bincount(adjacent).argmax()
 
 
-def _anchor_photo_parts(owner, alpha, skeleton):
-    """Sửa vùng bị chia vụn khi tay gập vào thân hoặc chân chéo qua hông."""
+def _anchor_parts(owner, alpha, skeleton):
+    """Giữ mảnh tay chân liền với trục xương khi xoay, kể cả trên hình vẽ."""
     h, w = alpha.shape
     solid = alpha >= 128
     core = np.full_like(owner, 255)
@@ -225,7 +236,20 @@ def _return_clothing(owner, alpha, y, x, index, rest, span):
         remove[active] = 0
 
 
-def part_owners(rgba, skeleton):
+def _flat_drawing(rgba, rest):
+    """Viền khử răng cưa của hình vẽ cũng có alpha lẻ như ảnh chụp."""
+    alpha = rgba[..., 3]
+    _, top, _, height = cv2.boundingRect(alpha)
+    if rest["neck"][1] - max(top, rest["head_top"][1]) < 0.235 * height:
+        return False
+    inside = cv2.erode(alpha, None) == 255
+    if not inside.any():
+        return False
+    detail = cv2.absdiff(rgba, cv2.blur(rgba, (3, 3)))
+    return np.mean(detail[inside, :3].max(axis=1) <= 1) > 0.52
+
+
+def part_owners(rgba, skeleton, *, drawing=None):
     """Trả về chỉ số lớp chính mỗi pixel (uint8) và hai mép thân trước khi đệm."""
     rest, bones = skeleton.rest, skeleton.bones
     alpha = rgba[..., 3]
@@ -237,14 +261,19 @@ def part_owners(rgba, skeleton):
     ]
     arm, arm_distance = _nearest(arm_bones, rest, x, y)
     leg, leg_distance = _nearest(leg_bones, rest, x, y)
-    head, arms, legs, edges, garment = body_regions(rgba, rest, x, y, arm_distance, leg_distance)
+    if drawing is None:
+        drawing = _flat_drawing(rgba, rest)
+    head, arms, legs, edges, garment = body_regions(
+        rgba, rest, x, y, arm_distance, leg_distance, drawing=drawing
+    )
     owner = np.full_like(alpha, index["torso"])
     owner[y[head], x[head]] = index["head"]
     owner[y[arms], x[arms]] = arm[arms]
     owner[y[legs], x[legs]] = leg[legs]
     _join_fragments(owner, alpha)
-    if np.any((alpha > 0) & (alpha < 255)):
-        _anchor_photo_parts(owner, alpha, skeleton)
+    soft = np.any((alpha > 0) & (alpha < 255))
+    if not soft or not drawing:
+        _anchor_parts(owner, alpha, skeleton)
     if garment is not None:
         garment, fabric = garment
         # Khi hai tay gặp nhau trước bụng, mảng áo bên dưới bị chia đôi.
@@ -273,7 +302,7 @@ def part_owners(rgba, skeleton):
     return owner, edges
 
 
-def _fit_shoulders(parts, bgra, owner, rest, edges, edits):
+def _fit_shoulders(parts, bgra, owner, rest, edges, edits, *, drawing):
     """Đo vải giữa vai và khuỷu trên ảnh gốc, trước khi các lớp xoay tách ra."""
     alpha = bgra[..., 3]
     width = edges[1] - edges[0]
@@ -281,15 +310,39 @@ def _fit_shoulders(parts, bgra, owner, rest, edges, edits):
     for side, sign in zip("lr", (-1, 1)):
         name = f"upper_arm_{side}"
         part = parts.get(name)
-        if part is None or part.contact is not None:
+        if part is None:
             continue
         shoulder = rest[f"shoulder_{side}"]
         dx, dy = rest[f"elbow_{side}"] - shoulder
         length = np.hypot(dx, dy)
         if length < 12 or sign * dx < 0.38 * length:
             continue
-        pit = armpit(alpha, shoulder, sign, width)
-        if pit is None:
+        edge = edges[0 if side == "l" else 1]
+        _, pit = arm_layout(alpha, rest, side, edge, width)
+        if (
+            drawing
+            and sign * dx > 0.8 * length
+            and part.contact is None
+            and "torso" in parts
+        ):
+            cx, cy = np.rint(shoulder).astype(int)
+            r = round(0.85 * length)
+            local = np.s_[max(0, cy - r) : cy + r + 1, max(0, cx - r) : cx + r + 1]
+            if edits is None or not edits[local].any():
+                sleeve = PlainSleeve.fit(part, parts["torso"], bgra, shoulder, dx, dy)
+                if sleeve is not None:
+                    part.shoulder = sleeve
+                    continue
+        if level_arm(shoulder, rest[f"elbow_{side}"], edge, sign, width, pit):
+            if part.contact is not None and np.linalg.norm(part.contact) > 0.12 * length:
+                continue
+            cx, cy = np.rint(shoulder).astype(int)
+            r = round(0.56 * length)
+            area = np.s_[max(0, cy - r):cy + r, max(0, cx - r):cx + r]
+            if edits is None or not edits[area].any():
+                part.shoulder = SpreadShoulder(part, dx, dy)
+            continue
+        if part.contact is not None or pit is None:
             continue
         # Đo từ trục xương tới mép dưới tay áo. Trung vị của sáu lát cắt
         # tránh lấy nhầm chiều rộng thân nếu một lát còn đi qua nách.
@@ -341,7 +394,7 @@ def _behind_arms(bgra, cloth, owner, layers, rest, index, edits):
         sx, sy = rest[f"shoulder_{side}"]
         ex, ey = rest[f"elbow_{side}"]
         wx, wy = rest[f"wrist_{side}"]
-        if not (sy < ey < wy and abs(ex - sx) < ey - sy and abs(wx - sx) < span * 0.6):
+        if abs(wx - sx) >= span * 0.6 or not hand_near_hip((sx, sy), (ex, ey), (wx, wy)):
             continue
         active = True
         # Gần eo hẹp hơn hông. Giới hạn độ rộng để tránh đắp lại cả tay áo.
@@ -360,11 +413,22 @@ def _behind_arms(bgra, cloth, owner, layers, rest, index, edits):
         delta = np.arange(-radius, radius + 1)
         nearby = width[(rows[:, None] + delta).clip(0, len(rows) - 1)]
         inferred = np.max(nearby - 0.18 * np.abs(delta), axis=1)
-        lower = rows > hip_y - 0.58 * span
+        blend = np.clip((rows - hip_y + 0.67 * span) / (0.38 * span), 0, 1)
         opposite = body.argmax(1) if sign > 0 else owner.shape[1] - 1 - body[:, ::-1].argmax(1)
         mirrored = np.clip((center - opposite) * sign, 0, 0.8 * span)
         inferred = np.maximum(inferred, np.minimum(mirrored, width + 0.25 * span))
-        limit[lower] = np.maximum(limit[lower], inferred[lower] + 0.11 * span)
+        # Không kéo vải tới mép bàn tay. Suy sườn qua các hàng mà tay
+        # không che vải, giới hạn phần nở do túi hoặc vạt áo ở phía kia.
+        reach = np.where(body.any(axis=1), edge + sign, -1)
+        covered = arm[rows, reach.clip(0, owner.shape[1] - 1)]
+        clear = (~covered) & (width >= 0.23 * span) & (rows > sy)
+        if clear.any():
+            outline = np.interp(rows, rows[clear], width[clear])
+            inferred = np.minimum(inferred, outline + 0.035 * span)
+        # Tăng bề ngang từ từ xuống hông. Một ngưỡng cứng tại eo
+        # sẽ để lại một bậc ngang đúng nơi bàn tay vừa rời khỏi áo.
+        limit += blend * np.clip(inferred - limit, 0, 0.12 * span)
+        limit = cv2.GaussianBlur(limit[:, None], (1, 0), max(1, 0.06 * span)).ravel()
         # Chỉ lan ra từ vải liền kề cùng hàng. Dừng ngay ở khe nền đầu tiên.
         adjacent = np.roll(body, sign, axis=1)
         adjacent[:, 0 if sign > 0 else -1] = False
@@ -386,7 +450,12 @@ def _behind_arms(bgra, cloth, owner, layers, rest, index, edits):
         valid &= (arm & opaque)[y[:, None], cols]
         line, step = np.nonzero(np.logical_and.accumulate(valid, axis=1))
         yy, xx = y[line], cols[line, step]
+        # Phản chiếu một dải vải cùng lớp theo khoảng cách tới mép
+        # để hoa văn không thành các vạch ngang dài dưới bàn tay.
+        src = (x[line] - sign * (step + 2)).clip(0, owner.shape[1] - 1)
+        good = (owner[yy, src] == dest[line]) & opaque[yy, src]
         cloth[yy, xx] = colors[line]
+        cloth[yy[good], xx[good]] = bgra[yy[good], src[good]]
         for i in body_ids:
             selected = dest[line] == i
             layers[i][yy[selected], xx[selected]] = 255
@@ -431,7 +500,8 @@ def cut_parts(rgba, skeleton, overlap=3, feather=2, *, edits=None):
     rest, bones = skeleton.rest, skeleton.bones
     alpha = rgba[..., 3]
     index = {b["name"]: i for i, b in enumerate(bones)}
-    owner, edges = part_owners(rgba, skeleton)
+    drawing = _flat_drawing(rgba, rest)
+    owner, edges = part_owners(rgba, skeleton, drawing=drawing)
     if edits is not None:
         changed = (edits > 0) & (alpha > 0)
         owner[changed] = edits[changed] - 1
@@ -465,7 +535,7 @@ def cut_parts(rgba, skeleton, overlap=3, feather=2, *, edits=None):
         bgra, layers[index["torso"]], rest, edges, x, y, head, arms, legs
     )
     photo = np.any((alpha > 0) & (alpha < 255))
-    if photo:
+    if photo and not drawing:
         _behind_arms(bgra, shirt, owner, layers, rest, index, edits)
     parts = {}
     for i, (bone, layer) in enumerate(zip(bones, layers)):
@@ -480,7 +550,52 @@ def cut_parts(rgba, skeleton, overlap=3, feather=2, *, edits=None):
         crop[..., 3] = layer[area]
         anchor = rest[bone["start"]] - (x, y)
         parts[bone["name"]] = Part(crop, (x, y), tuple(anchor))
-    if photo:
-        _bind_contacts(parts, skeleton, layers)
-    _fit_shoulders(parts, bgra, owner, rest, edges, edits)
+    _bind_contacts(parts, skeleton, layers)
+    _fit_shoulders(parts, bgra, owner, rest, edges, edits, drawing=drawing)
+    # Áo ngắn tay có thể kết thúc ngay sát khuỷu. Đừng xoay miếng
+    # màu áo trên mép lớp cẳng tay ra ngoài khi gập tay.
+    if edits is None or not edits.any():
+        for side in "lr":
+            arm = parts.get(f"upper_arm_{side}")
+            fore = parts.get(f"forearm_{side}")
+            if arm and fore and isinstance(arm.shoulder, SpreadShoulder):
+                axis = rest[f"wrist_{side}"] - rest[f"elbow_{side}"]
+                length = np.linalg.norm(axis)
+                if length < 14:
+                    continue
+                y, x = np.indices(fore.image.shape[:2], np.float32)
+                along = (
+                    (x - fore.anchor[0]) * axis[0] + (y - fore.anchor[1]) * axis[1]
+                ) / length
+                solid = fore.image[..., 3] > 225
+                rear = fore.image[solid & (along < -2), :3]
+                front = fore.image[solid & (along > 3) & (along < 9), :3]
+                if len(rear) < 6 or len(front) < 6:
+                    continue
+                color = np.median(front, axis=0)
+                if (
+                    np.linalg.norm(np.median(rear, axis=0) - color) > 85
+                    and np.max(np.std(front, axis=0)) < 26
+                ):
+                    fore.bent = fore.premultiplied.copy()
+                    cap = along < 3
+                    fore.bent[cap, :3] = np.rint(color * (fore.image[cap, 3:4] / 255))
+    if photo and not drawing:
+        for side in "lr":
+            arm = parts.get(f"forearm_{side}")
+            if arm is None or arm.contact is not None:
+                continue
+            elbow, wrist = rest[f"elbow_{side}"], rest[f"wrist_{side}"]
+            x, y = np.rint(arm.anchor).astype(int)
+            h, w = arm.image.shape[:2]
+            if not (0 <= x < w and 0 <= y < h):
+                continue
+            inside = cv2.distanceTransform(arm.image[..., 3], cv2.DIST_L2, 5)
+            radius = min(inside[y, x] + 1, 0.38 * np.linalg.norm(wrist - elbow))
+            if radius < 4:
+                continue
+            cx, cy = np.rint(elbow).astype(int)
+            r = round(radius) + 1
+            if edits is None or not edits[max(0, cy-r):cy+r, max(0, cx-r):cx+r].any():
+                arm.elbow = Elbow(arm, elbow, wrist, float(radius))
     return parts

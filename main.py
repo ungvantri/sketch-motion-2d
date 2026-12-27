@@ -10,12 +10,14 @@ import cv2
 
 from src.character.project import open_character
 from src.character.storage import EXTENSION, load_character, save_character
+from src.character.view_generation import ViewJob, load_views
 from src.games.autoplayer import BotSource
 from src.motion.mouse import MouseSource
 from src.motion.presets import PRESETS, SPEEDS, PresetSource, load_motion
 from src.motion.video import VIDEO_EXTENSIONS, VideoSource
 from src.motion.webcam import WebcamSource
-from src.paths import MOCHI_IMAGE, MOTIONS, PREVIEWS, WEBCAM_MODEL, prepare_local_dirs
+from src.paths import MOCHI_IMAGE, MOTIONS, PREVIEWS, WEBCAM_MODEL
+from src.rendering.views import ANGLES
 from src.stage.headless import run_headless
 from src.stage.session import MODES, SCENE, StageSession
 
@@ -68,6 +70,20 @@ def _check_models():
         print("MediaPipe Pose Landmarker Lite OK (ảnh trống, không mở webcam)")
     finally:
         detector.close()
+    # Dựng AI là tính năng tùy chọn. Kiểm tra một lần suy luận thật khi
+    # có bộ sinh và GPU, không bắt buộc CUDA trên máy chỉ chạy ghép lớp.
+    app = StageSession(drawing, project.joints, project.prepared.mask)
+    try:
+        if not app.start_body() or not app.body.ready(wait=True):
+            print("Tính năng làm mượt chưa sẵn sàng. Có thể dùng ghép lớp 2D.")
+            return
+        pose = PresetSource(app, selected="wave").get(app, 0.5, None, {})
+        app.step(*pose)
+        if app.body.failed or app.body.last_output is None:
+            raise ValueError("Bộ sinh TaiChi không trả về khung hình.")
+        print("FOMM TaiChi OK (đã dựng một tư thế vẫy tay trên GPU)")
+    finally:
+        app.close_body()
 
 
 def _play_project(project, args):
@@ -79,12 +95,29 @@ def _play_project(project, args):
         joints,
         prepared.mask,
         sample=project.origin == "sample",
+        prepared=prepared,
         part_edits=project.part_edits,
         seed=0 if args.auto or getattr(args, "video", None) else None,
     )
     app.set_scene(project.scene)
     app.motion_video = project.motion_video or getattr(args, "motion_video", None)
     app.set_mode(project.mode or args.mode or ("whack" if args.auto else "preview"))
+    if getattr(args, "body_ai", False):
+        app.set_mode("preview")
+    if getattr(args, "generate_views", False) or getattr(args, "view", None) is not None:
+        app.set_mode("preview")
+        views = load_views(app.front_head)
+        if not views and args.generate_views:
+            job = ViewJob(app.front_head)
+            try:
+                views = job.future.result()
+            finally:
+                job.close()
+        if views:
+            app.install_views(views)
+        elif args.view and not app.views:
+            raise ValueError("Chưa có ảnh góc nghiêng. Thêm --generate-views để tạo.")
+        app.set_view(args.view or 0, not args.head_only)
     try:
         motion = load_motion(MOTION)
     except (OSError, ValueError) as error:
@@ -98,6 +131,12 @@ def _play_project(project, args):
     preset = PresetSource(app, motion, project.preset, project.speed)
     if args.auto or getattr(args, "video", None):
         with ExitStack() as stack:
+            stack.callback(app.close_body)
+            if not app.start_body() or not app.body.ready(wait=True):
+                app.close_body()
+                if getattr(args, "body_ai", False):
+                    raise ValueError("Không bật được tính năng làm mượt. Kiểm tra CUDA và trọng số TaiChi.")
+                print("Không chạy được bộ làm mượt. Đang dùng ghép lớp 2D.")
             frames = args.auto
             if app.motion_video:
                 source = VideoSource(app, app.motion_video)
@@ -144,6 +183,10 @@ def main(argv=None):
     ap.add_argument("--source", default="mouse", choices=["mouse", "preset", "webcam"])
     ap.add_argument("--auto", type=int, metavar="KHUNG", help="chạy không cửa sổ N khung hình")
     ap.add_argument("--mode", choices=MODES, help="chế độ ban đầu")
+    ap.add_argument("--generate-views", action="store_true", help="tạo góc nhìn nếu chưa có trên máy")
+    ap.add_argument("--body-ai", action="store_true", help="bắt buộc có FOMM khi xuất ảnh hoặc video trong Xem thử")
+    ap.add_argument("--view", type=int, choices=ANGLES, help="hướng nhìn, số âm quay trái")
+    ap.add_argument("--head-only", action="store_true", help="chỉ quay phần đầu")
     ap.add_argument("--preset", choices=[*PRESETS, "file"], help="chọn động tác mẫu")
     ap.add_argument("--speed", type=float, choices=SPEEDS, default=1.0, help="tốc độ động tác mẫu")
     ap.add_argument("--motion-video", type=Path, metavar="CLIP", help="lấy chuyển động từ video có người")
@@ -151,6 +194,17 @@ def main(argv=None):
     ap.add_argument("--save", metavar="THƯ_MỤC", help="lưu ảnh chụp khi chạy --auto")
     ap.add_argument("--export", metavar="THƯ_MỤC", help="lưu ảnh, mặt nạ, RGBA, khớp và tỷ lệ")
     args = ap.parse_args(argv)
+    if args.body_ai and (args.mode not in (None, "preview") or args.check_models
+                         or not (args.auto or args.video)):
+        ap.error("Dùng --body-ai với --auto hoặc --video trong Xem thử. Trên sân khấu, làm mượt tự bật.")
+    if args.generate_views or args.view is not None or args.head_only:
+        if args.mode not in (None, "preview") or args.check_models:
+            ap.error("Góc nhìn chỉ dùng trong Xem thử.")
+        if args.generate_views and not (args.auto or args.video):
+            ap.error("Dùng --generate-views với --auto hoặc --video. Trên sân khấu, nhấn G để tạo.")
+        if args.head_only and args.view is None:
+            ap.error("--head-only cần --view.")
+        args.mode = "preview"
     if args.auto is not None and args.auto <= 0:
         ap.error("--auto cần số khung hình lớn hơn 0.")
     if args.motion_video:
@@ -171,7 +225,6 @@ def main(argv=None):
         except (ImportError, OSError, ValueError, RuntimeError, cv2.error) as err:
             ap.error(str(err))
         return
-    prepare_local_dirs()
     try:
         saved = args.image and args.image.lower().endswith(EXTENSION)
         headless = bool(args.auto or args.video)

@@ -12,6 +12,7 @@ from src.editor.controls import (
     History,
     ToHome,
     board,
+    edit_events,
     preview,
 )
 from src.editor.part_editor import edit_parts
@@ -80,7 +81,7 @@ def _skeleton(ui, editor, flagged, focus):
         label(s, title, x + 29, y, 15, WHITE, 750)
 
 
-def run_joint_screen(screen, drawing, mask, joints, estimate=None, *, part_edits=None):
+def run_joint_screen(screen, drawing, mask, joints, estimate=None, *, part_edits=None, pending=False):
     ui, clock = Studio(screen), pg.time.Clock()
     if mask is None:
         mask = np.full(drawing.shape[:2], 255, np.uint8)
@@ -92,6 +93,12 @@ def run_joint_screen(screen, drawing, mask, joints, estimate=None, *, part_edits
         STAGE.centery - round(drawing.shape[0] * scale) // 2,
     )
     editor = JointEditor(joints, view)
+    initial = editor.joints.copy()
+    cuts = part_edits.copy() if part_edits is not None else None
+
+    def dirty():
+        return pending or editor.joints != initial or not np.array_equal(cuts, part_edits)
+
     history = History(editor.joints)
     uncertain = estimate.uncertain if estimate else ()
     order = list(dict.fromkeys([*uncertain, *joints]))
@@ -159,7 +166,7 @@ def run_joint_screen(screen, drawing, mask, joints, estimate=None, *, part_edits
                 ("Enter", "Bắt đầu điều khiển"),
             ]
         )
-        for e, pos, action, key in ui.events():
+        for e, pos, action, key in edit_events(ui, dirty):
             if action == "home":
                 raise ToHome
             if key in ENTER or action == "next":
@@ -174,7 +181,7 @@ def run_joint_screen(screen, drawing, mask, joints, estimate=None, *, part_edits
             elif part_edits is not None and (key == pg.K_c or action == "parts"):
                 editor.release()
                 dragging = False
-                edit_parts(screen, drawing, mask, editor.joints, part_edits)
+                edit_parts(screen, drawing, mask, editor.joints, part_edits, pending=dirty())
             elif history.handle(action, key):
                 editor.release()
                 visible, dragging = True, False

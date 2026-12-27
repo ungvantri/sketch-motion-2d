@@ -9,6 +9,7 @@ from src.editor import character_input, joint_editor, mask_editor
 def edit_character(screen, project=None, mask_first=True, photo=False):
     """Quay lại từ sân khấu giữ nguyên ảnh nguồn, mặt nạ và khớp đã kéo."""
     draft = None
+    pending = False
     while True:
         if project is None:
             original, filtered, origin = character_input.choose_character(
@@ -32,23 +33,30 @@ def edit_character(screen, project=None, mask_first=True, photo=False):
                 prepared.cleaned if prepared.photo else None,
                 mask_note=prepared.mask_note,
                 prepared=prepared,
+                pending=pending,
             )
             prepared.mask_note = ""
             if mask is None:
                 draft = prepared.original if project.origin == "draw" else None
+                pending = False
                 project = None
                 continue
-            if project.estimate is None or not np.array_equal(before, mask):
+            changed = not np.array_equal(before, mask)
+            pending |= changed
+            if project.estimate is None or changed:
                 prepared.mask = mask
                 joint_editor.show_detection(screen)
                 project.detect()
         if project.part_edits is None:
             project.part_edits = np.zeros_like(prepared.mask)
+        previous = project.joints.copy()
+        cuts = project.part_edits.copy()
         result = joint_editor.run_joint_screen(
             screen, prepared.drawing, prepared.mask, project.joints, project.estimate,
-            part_edits=project.part_edits,
+            part_edits=project.part_edits, pending=pending,
         )
         if result is not None:
             project.joints = result
             return project
+        pending |= previous != project.joints or not np.array_equal(cuts, project.part_edits)
         mask_first = True

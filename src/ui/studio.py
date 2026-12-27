@@ -7,8 +7,8 @@ import pygame as pg
 
 from src.paths import UI
 
-WORK_HEIGHT = 768
-SIZE = (1200, WORK_HEIGHT + 96)
+WORK_WIDTH, WORK_HEIGHT = 1200, 768
+SIZE = (WORK_WIDTH + 304, WORK_HEIGHT)
 STAGE = pg.Rect(24, 100, 800, 600)
 INK = "#20231F"
 MUTED = "#646660"
@@ -108,7 +108,7 @@ def rule(s, y, x=892, end=1156):
 def _work_area(s):
     pg.draw.rect(s, DESK, (0, 77, 848, 647))
     pg.draw.line(s, LINE, (848, 77), (848, 724))
-    rule(s, 724, 0, SIZE[0])
+    rule(s, 724, 0, WORK_WIDTH)
 
 
 def window():
@@ -183,7 +183,7 @@ class Studio:
         home = can_home and self.zone("logo", (pad - 6, middle - 24, 246, 48))
         s.blit(image("mark.png", (47, 42)), (pad, middle - 21))
         label(s, "SketchMotion", pad + 55, middle, 25, ACCENT if home else INK, 990)
-        help_x = SIZE[0] - pad - 120
+        help_x = WORK_WIDTH - pad - 120
         if can_home:
             self.button(
                 "home",
@@ -200,7 +200,7 @@ class Studio:
         if step is None:
             return
         _work_area(s)
-        rule(s, 76, 0, SIZE[0])
+        rule(s, 76, 0, WORK_WIDTH)
         for i, (x, title) in enumerate(
             [
                 (333, "Nhân vật"),
@@ -334,7 +334,7 @@ class Studio:
         if self.help:
             if "home" in self.controls:
                 hints = [*hints, ("Home", "Về màn hình chọn nhân vật")]
-            shade = pg.Surface((SIZE[0], WORK_HEIGHT), pg.SRCALPHA)
+            shade = pg.Surface((WORK_WIDTH, WORK_HEIGHT), pg.SRCALPHA)
             shade.fill((29, 30, 22, 108))
             s.blit(shade, (0, 0))
             row_height = min(46, (WORK_HEIGHT - 176) // max(1, len(hints)))

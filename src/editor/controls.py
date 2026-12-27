@@ -12,6 +12,8 @@ from src.ui.studio import (
     LINE,
     STAGE,
     WHITE,
+    WORK_HEIGHT,
+    WORK_WIDTH,
     box,
     disk,
     label,
@@ -19,6 +21,49 @@ from src.ui.studio import (
 
 ENTER = (pg.K_RETURN, pg.K_KP_ENTER)
 BACK = ("Backspace", "Quay lại bước trước")
+
+
+def _discard_changes(ui):
+    """Chỉ nút Bỏ thay đổi mới xác nhận thoát. Esc tiếp tục chỉnh sửa."""
+    saved = ui.surface.copy()
+    clock = pg.time.Clock()
+    while True:
+        ui.controls.clear()
+        ui.surface.blit(saved, (0, 0))
+        box(ui.surface, (0, 0, WORK_WIDTH, WORK_HEIGHT), "#151B1678", 0)
+        box(ui.surface, (336, 257, 528, 214), WHITE, 12, LINE, shadow=True)
+        label(ui.surface, "Bỏ thay đổi chưa lưu?", 368, 303, 24, INK, 950)
+        label(ui.surface, "Nếu rời bước này, bạn sẽ mất các chỉnh sửa vừa làm.", 368, 348, 16)
+        ui.button("stay", (368, 392, 218, 46), "Tiếp tục sửa", kind="primary")
+        ui.button("discard", (612, 392, 220, 46), "Bỏ thay đổi", kind="outline")
+        ui.finish()
+        for event in pg.event.get():
+            if event.type == pg.QUIT or (
+                event.type == pg.KEYDOWN and event.key in (*ENTER, pg.K_ESCAPE)
+            ):
+                return False
+            if event.type == pg.MOUSEBUTTONDOWN and event.button == 1:
+                choice = ui.hit(ui.point(event.pos))
+                if choice in ("stay", "discard"):
+                    return choice == "discard"
+        clock.tick(30)
+
+
+def edit_events(ui, dirty, *, back_discards=False, pending=False):
+    """Kiểm tra khi xử lý sự kiện, kể cả kéo khớp và Home trong cùng khung."""
+    try:
+        for event, pos, action, key in ui.events():
+            leaving = action == "home"
+            back = back_discards and (action == "back" or key == pg.K_BACKSPACE)
+            check = (leaving or back) and ((leaving and pending) or dirty())
+            if check and not _discard_changes(ui):
+                yield pg.event.Event(pg.WINDOWFOCUSLOST), pos, None, None
+                return
+            yield event, pos, action, key
+    except SystemExit:
+        if not (pending or dirty()) or _discard_changes(ui):
+            raise
+        yield pg.event.Event(pg.WINDOWFOCUSLOST), None, None, None
 
 
 def sheet(s, r):

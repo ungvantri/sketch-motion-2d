@@ -1,0 +1,7 @@
+# Môi trường AI riêng. Cài PyTorch theo GPU trước (xem README).
+diffusers==0.35.2
+transformers==4.55.4
+accelerate==1.10.1
+safetensors==0.6.2
+Pillow>=10
+numpy==2.2.6
