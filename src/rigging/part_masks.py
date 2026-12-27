@@ -4,6 +4,7 @@ import cv2
 import numpy as np
 
 from src.rigging.arm_parsing import separate_arms
+from src.rigging.mask_pose import face_outline
 
 
 def _seam(image, start, end, center, radius, *, waist=False):
@@ -99,7 +100,7 @@ def _hem(cross, hip_x, hip_y, width, height):
     )
 
 
-def _sleeve_border(rgba, shoulder, elbow_y, edge, sign, neck_y, width, height):
+def _sleeve_border(rgba, shoulder, elbow_y, edge, sign, neck_y, width, height, pit):
     """Bám khe nách thật khi tay dang chéo có cùng màu với áo."""
     sx, sy = shoulder
     center = (edge + sx) / 2 - sign * width * 0.045
@@ -134,7 +135,6 @@ def _sleeve_border(rgba, shoulder, elbow_y, edge, sign, neck_y, width, height):
     border[top + rows] = gap_edge[rows]
     # Khi có khe nách, neo đường may vào đầu khe. Không lần theo
     # vệt nhăn hoặc logo tương phản mạnh nằm sâu trong ngực áo.
-    pit = armpit(rgba[..., 3], shoulder, sign, width)
     if pit is not None:
         px, py = pit
         y = np.arange(len(border))
@@ -165,6 +165,37 @@ def armpit(alpha, shoulder, sign, width):
     return None
 
 
+def arm_layout(alpha, rest, side, edge, width):
+    """Dùng cùng khe nách cho đường cắt, lớp đệm thân và vải trên vai."""
+    sign = -1 if side == "l" else 1
+    sx, sy = rest[f"shoulder_{side}"]
+    ex, ey = rest[f"elbow_{side}"]
+    wx, wy = rest[f"wrist_{side}"]
+    pit = armpit(alpha, (sx, sy), sign, width)
+    # Khi khuỷu ở gần đường chéo 45°, dịch vài pixel có thể đổi hẳn
+    # cách cắt. Chỉ xét thêm cổ tay nếu tay vươn ra xa, không gập vào hông.
+    reach = (wx - sx) * sign
+    extended = (
+        reach > 0.6 * width
+        and 0.25 * width < (ex - sx) * sign < reach
+        and abs(wy - sy) < 0.85 * reach
+    )
+    if extended and pit is None and abs(edge - sx) < 0.2 * width:
+        # Khớp vai có thể nằm sâu trong áo. Tìm lại từ đường sườn.
+        pit = armpit(alpha, (edge, sy), sign, width)
+    spread = abs(ex - sx) > abs(ey - sy) or (extended and pit is not None)
+    return spread, pit
+
+
+def level_arm(shoulder, elbow, edge, sign, width, pit):
+    """Vai ngang liền thân hoặc nằm ngoài sườn ở ảnh dang tay."""
+    sx, sy = shoulder
+    ex, ey = elbow
+    return abs(ey - sy) < 0.5 * abs(ex - sx) and (
+        pit is None or (sx - edge) * sign > 0.08 * width
+    )
+
+
 def _torso_edges(alpha, rest):
     """Bề ngang thân từ các hàng giữa nách và hông. Bỏ qua tay ở hai bên."""
     h, w = alpha.shape
@@ -189,7 +220,7 @@ def _torso_edges(alpha, rest):
     return a, b
 
 
-def _hanging_sleeve(alpha, shoulder, elbow, wrist, sign):
+def _hanging_sleeve(alpha, shoulder, elbow, wrist, sign, *, drawing=False):
     """Tìm phần tay liền từ nách tới ngón. Chỉ dùng nếu có khe với thân."""
     sx, sy = shoulder
     ex, ey = elbow
@@ -212,7 +243,8 @@ def _hanging_sleeve(alpha, shoulder, elbow, wrist, sign):
             continue
         left, start, width, height, _ = stats[label]
         # Bàn tay có thể dài hơn đoạn khuỷu – cổ tay trên hình đeo găng.
-        if start or width > 1.3 * (wy - sy) or top + height > wy + 0.75 * (wy - sy):
+        reach = (wy - sy) * (1.3 if drawing else 1.0)
+        if start or width > 1.3 * reach or top + height > wy + 0.75 * reach:
             continue
         inner = left + width if sign == -1 else left
         if (inner - sx) * sign < -0.35 * (ey - sy):
@@ -223,7 +255,7 @@ def _hanging_sleeve(alpha, shoulder, elbow, wrist, sign):
     return None
 
 
-def body_regions(rgba, rest, x, y, arm_distance, leg_distance):
+def body_regions(rgba, rest, x, y, arm_distance, leg_distance, *, drawing=False):
     """Phân biệt đầu, thân, tay và chân tại các điểm có alpha dương."""
     neck_x, neck_y = rest["neck"]
     hip_x, hip_y = rest["hip"]
@@ -244,16 +276,46 @@ def body_regions(rgba, rest, x, y, arm_distance, leg_distance):
         sx, sy = rest[f"shoulder_{side}"]
         sign = -1 if side == "l" else 1
         ex, ey = rest[f"elbow_{side}"]
-        if abs(ex - sx) > abs(ey - sy):
+        spread, pit = arm_layout(rgba[..., 3], rest, side, edge, width)
+        if spread:
             # Tay dang chỉ lấy những hàng có cánh tay vươn khỏi áo.
             extent = np.bincount(
                 y[(x - edge) * sign > width * 0.14], minlength=len(rgba)
             )
             border = _sleeve_border(
-                rgba, (sx, sy), ey, edge, sign, neck_y, width, height
+                rgba, (sx, sy), ey, edge, sign, neck_y, width, height, pit
             )
             cap = np.hypot(x - sx, y - sy) <= 0.18 * width
             near = ((extent[y] > 0) | cap) & (arm_distance < leg_distance)
+            if level_arm((sx, sy), (ex, ey), edge, sign, width, pit):
+                # Khi tay gần ngang, lần theo cả đoạn tay áo thu hẹp cuối
+                # cùng. Dừng ở đường sườn, không cắt tiếp xuống thân áo.
+                offset = (edge - sx) * sign
+                if offset > 1 and (
+                    drawing or np.any((rgba[..., 3] > 0) & (rgba[..., 3] < 255))
+                ):
+                    rows = np.arange(len(rgba))
+                    t = np.clip((rows - sy) / (0.25 * width), 0, 1)
+                    seam = sx + t * (edge - sx - sign * width * 0.035)
+                    band = (rows >= sy) & (rows <= sy + 0.4 * width)
+                    if drawing:
+                        # Không kéo một dải sườn áo đi cùng tay. Dừng ở hàng
+                        # cuối mà ống tay còn vươn hẳn ra khỏi thân.
+                        # Giữ cả dải khử răng cưa sát mép tay. Nếu chỉ xét
+                        # lõi đục, dải mỏng này sẽ nhô ra khỏi sườn khi xoay.
+                        outside = ((x - edge) * sign > 1) & (rgba[y, x, 3] >= 32)
+                        extended = np.bincount(y[outside], minlength=len(rows)) > 0
+                        # Tính cả hàng cuối ở góc nách đã làm tròn về mép sườn.
+                        extended[1:] |= extended[:-1].copy()
+                        near &= ~band[y] | extended[y]
+                        band &= extended
+                    border = np.where(band, np.rint(seam), border)
+                    near |= band[y] & (arm_distance < leg_distance)
+                elif offset < -1:
+                    # Vai rộng hơn sườn. Không cuốn dây áo ở trong vai
+                    # vào vùng da của cánh tay.
+                    limit = sx - sign * width * 0.07
+                    border = np.where((border - limit) * sign < 0, limit, border)
         else:
             # Tay buông cạnh thân có thể che cạp quần. Bám theo đường trong
             # từ vai đến hết bàn tay để không tách đôi cổ tay ở ngang hông.
@@ -266,7 +328,9 @@ def body_regions(rgba, rest, x, y, arm_distance, leg_distance):
                 arm_distance < leg_distance + width * 0.09
             )
             near |= np.hypot(x - wx, y - wy) <= width * 0.37
-            sleeve = _hanging_sleeve(rgba[..., 3], (sx, sy), (ex, ey), (wx, wy), sign)
+            sleeve = _hanging_sleeve(
+                rgba[..., 3], (sx, sy), (ex, ey), (wx, wy), sign, drawing=drawing
+            )
             if sleeve is not None:
                 top, inner, component = sleeve
                 lower = y >= top
@@ -286,15 +350,75 @@ def body_regions(rgba, rest, x, y, arm_distance, leg_distance):
                 )
         arms |= near & ((x < border[y]) if side == "l" else (x >= border[y]))
     garment = None
-    if np.any((rgba[..., 3] > 0) & (rgba[..., 3] < 255)):
+    if not drawing and np.any((rgba[..., 3] > 0) & (rgba[..., 3] < 255)):
         garment = separate_arms(rgba, rest, x, y, arm_distance, arms)
     legs = (y >= waist[x]) & ~arms
 
     head = _head_region(rgba, rest, x, y, arms, arm_distance, neck_y, width, height)
+    if drawing and min(rest["wrist_l"][1], rest["wrist_r"][1]) < neck_y:
+        _raised_drawing(rgba, rest, x, y, head, arms, arm_distance)
     if garment is not None:
         head &= ~garment[2]
         garment = garment[:2]
     return head, arms & ~head, legs & ~head, (left, right), garment
+
+
+def _raised_drawing(rgba, rest, x, y, head, arms, distance):
+    """Giữ má và tay áo đứng yên nếu phần cánh tay chỉ là một nét bút."""
+    alpha = rgba[..., 3]
+    outline = face_outline(rgba, alpha)
+    if outline is None:
+        return
+    (cx, chin), face = outline
+    h = cv2.boundingRect(alpha)[3]
+    low = len(face) - face[::-1].argmax(axis=0)
+    valid = face.any(axis=0)
+    # Lấy trọn nét viền ở cằm nhưng không nối vào tay ngay dưới tai.
+    bounds = np.flatnonzero(valid)
+    # Vành tai có thể bị đường mực tách khỏi phần má.
+    base = np.median(rgba[face, :3], axis=0)
+    same = (np.abs(rgba[..., :3] - base).max(axis=2) < 24) & (alpha > 127)
+    close = cv2.dilate(np.uint8(face), None, iterations=round(0.045 * h))
+    ears = same & (close > 0)
+    ears[:, bounds[0] : bounds[-1] + 1] = False
+    low = np.maximum(low * valid, np.where(ears.any(0), len(face) - ears[::-1].argmax(0), 0))
+    outline_x = np.flatnonzero(low)
+    # Lấp chỗ lõm hẹp giữa tai và má để tránh một mẩu da đi theo tay.
+    rim = np.interp(np.arange(len(low)), outline_x, low[outline_x]).astype(np.float32)
+    rim = cv2.morphologyEx(rim[None], cv2.MORPH_CLOSE, np.ones((1, round(0.05 * h)), np.uint8))
+    bottom = rim[0, x] + 0.012 * h
+    cheek = (x >= outline_x[0] - 0.012 * h) & (x <= outline_x[-1] + 0.012 * h)
+    ink = cv2.distanceTransform(np.uint8(alpha > 96), cv2.DIST_L2, 5)
+    for side, sign in zip("lr", (-1, 1)):
+        sx, sy = rest[f"shoulder_{side}"]
+        ex, ey = rest[f"elbow_{side}"]
+        wx, wy = rest[f"wrist_{side}"]
+        if wy >= chin or (wx - sx) * sign < 0.08 * h:
+            continue
+        near = ((x - cx) * sign > 0) & (y <= sy + 0.09 * h)
+        # Dải tay hướng lên, tránh bắt bím tóc và tai ở phía trên.
+        near &= (distance < 0.13 * h) & (y > wy - 0.14 * h)
+        px, py = np.rint((ex, ey)).astype(int).clip(0, np.array(alpha.shape[::-1]) - 1)
+        if ink[py, px] < 0.014 * h:
+            # Cắt ngang nét bút tại vai. Chỉ lấy nhánh liền từ khuỷu ra bàn tay.
+            branch = np.zeros_like(alpha)
+            along = (x - sx) * (ex - sx) + (y - sy) * (ey - sy)
+            reach = (distance < 0.028 * h) | (np.hypot(x - wx, y - wy) < 0.08 * h)
+            select = near & reach & (along > 0) & (~cheek | (y > bottom))
+            branch[y[select], x[select]] = 1
+            _, components = cv2.connectedComponents(branch)
+            if not components[py, px]:
+                continue
+            line = components[y, x] == components[py, px]
+            arms[near] = False
+            head[near] = (y[near] <= bottom[near]) & cheek[near]
+            arms[line] = True
+            head[line] = False
+        else:
+            arm = ((y > bottom) | ~cheek) & ((x - sx) * sign > 0)
+            inside = near & cheek & (y <= bottom)
+            head[near] = inside[near]
+            arms[near] = arm[near]
 
 
 def _head_region(rgba, rest, x, y, arms, arm_distance, neck_y, width, height):
@@ -386,7 +510,8 @@ def cover_joints(bgra, torso, rest, edges, x, y, head, arms, legs):
         sx, sy = rest[f"shoulder_{side}"]
         sign = 1 if side == "l" else -1
         ex, ey = rest[f"elbow_{side}"]
-        if abs(ex - sx) <= abs(ey - sy):
+        extended, pit = arm_layout(bgra[..., 3], rest, side, edge, width)
+        if not extended:
             # Vai có bề rộng lớn hơn eo. Thu dần tới mép trong tay áo.
             if abs(ex - sx) < 0.15 * abs(ey - sy):
                 edge = sx + sign * width * 0.12
@@ -394,8 +519,9 @@ def cover_joints(bgra, torso, rest, edges, x, y, head, arms, legs):
                 edge = sx - sign * width * 0.09 + sign * np.maximum(0, y - sy) * 0.24
         boundary = edge + sign * np.maximum(0, sy - y) * 0.15
         radius = width * 0.16
-        if abs(ex - sx) > abs(ey - sy):
-            pit = armpit(bgra[..., 3], (sx, sy), -sign, width)
+        spread = False
+        if extended:
+            spread = level_arm((sx, sy), (ex, ey), edge, -sign, width, pit)
             if pit is not None:
                 # Kéo vải từ cùng hàng dưới tay áo, kết thúc tại mép sườn.
                 # Tay đi lên sẽ không để lộ một góc nền hình tam giác.
@@ -406,8 +532,15 @@ def cover_joints(bgra, torso, rest, edges, x, y, head, arms, legs):
                 t = np.clip((y - sy) / (py - sy), 0, 1)
                 side_x = sx + t * (px - sx) + sign * np.maximum(0, sy - y) * 0.35
                 boundary = np.where(y < py, side_x, boundary)
-        inside = ((x - boundary) * sign >= 0) & ((x - sx) * sign < width * 0.22)
         # Đệm đĩa vai ở sau tay để tay có thể nâng lên khỏi thân.
+        if spread:
+            reach = (sx - edge) * sign
+            radius = min(radius, max(0, reach) + 0.015 * width)
+            if reach < 0:
+                boundary = sx + sign * np.clip(np.abs(y - sy) * 0.35, 0, -reach)
+            elif reach > 1:
+                boundary += sign * width * 0.035
+        inside = ((x - boundary) * sign >= 0) & ((x - sx) * sign < width * 0.22)
         shoulder = np.hypot(x - sx, y - sy) < radius
         patch = arms & opaque & top & (inside | shoulder) & (y < hip_y)
         rows, cols = y[patch], x[patch]
@@ -424,6 +557,11 @@ def cover_joints(bgra, torso, rest, edges, x, y, head, arms, legs):
             gaps[rows, cols] == gaps[rows, first[rows]]
         )
         rows, cols = rows[connected], cols[connected]
+        if spread:
+            # Dải chồng hẹp của vai ngang dùng màu gốc tại khớp để
+            # không kéo màu dây áo lên da khi hạ tay.
+            torso[rows, cols] = 255
+            continue
         sample = (y > sy + width * 0.25) & (y < hip_y) & (torso[y, x] == 255)
         sample &= np.abs(x - hip_x) < width * 0.28
         if np.any(sample):

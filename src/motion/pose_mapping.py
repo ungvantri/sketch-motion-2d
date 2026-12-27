@@ -2,6 +2,7 @@
 
 import math
 
+from src.motion.facing import FacingTracker
 from src.motion.kinematics import angle_diff, bone_angle, vector_in_pixels
 from src.motion.webcam_tracking import LANDMARKS, Smoother
 
@@ -116,6 +117,7 @@ class TrackedPose:
         self.holder = AngleHolder(max_hold=10)
         self.preview = None
         self.preview_points = {}
+        self.facing = FacingTracker()
         self.hips_visible = False
 
     def track_root(self, app, points):
@@ -138,6 +140,10 @@ class TrackedPose:
             if frame is not None
             else {}
         )
+        if getattr(app, "follow_views", False) and app.mode == "preview":
+            app.set_view(self.facing.update(self.preview_points), app.whole_body)
+        elif self.facing.count or self.facing.angle:
+            self.facing = FacingTracker()
         # Cả hai nhánh loại mốc ngoài khung. Không chấm điểm bằng cổ tay đã khuất.
         pts = {
             name: self.smoother.update(

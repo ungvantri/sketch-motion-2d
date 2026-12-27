@@ -7,9 +7,9 @@ set "PYGAME_HIDE_SUPPORT_PROMPT=1"
 set "PYTHON=python"
 if exist ".venv\Scripts\python.exe" set "PYTHON=.venv\Scripts\python.exe"
 if not defined INPUT (
-    "%PYTHON%" main.py
+    "%PYTHON%" -B main.py
 ) else (
-    "%PYTHON%" main.py "%INPUT%"
+    "%PYTHON%" -B main.py "%INPUT%"
 )
 set "RESULT=%ERRORLEVEL%"
 popd

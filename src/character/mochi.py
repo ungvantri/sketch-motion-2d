@@ -4,12 +4,17 @@ import cv2
 import numpy as np
 
 from src.character.image_io import load_image
-from src.paths import MOCHI_IMAGE, MOCHI_LAYERS
+from src.paths import MOCHI_IMAGE, MOCHI_LAYERS, MOCHI_VIEWS
 
 
 def mochi():
     """Đọc ảnh Mochi cho trình chọn nhân vật."""
     return load_image(MOCHI_IMAGE)
+
+
+def mochi_views():
+    """Bốn hình đầu cùng khung và điểm neo cổ với lớp đầu chính diện."""
+    return dict(zip((-60, -35, 35, 60), np.hsplit(load_image(MOCHI_VIEWS), 4)))
 
 
 def mochi_parts(skeleton):
@@ -24,6 +29,18 @@ def mochi_parts(skeleton):
         x, y, w, h = cv2.boundingRect(layer[..., 3])
         crop = layer[y : y + h, x : x + w].copy()
         parts[name] = Part(crop, (x, y), tuple(starts[name] - (x, y)))
+        if name.startswith("forearm"):
+            # Thu găng và vòng về cùng trục cẳng tay khi gập khuỷu.
+            yy, xx = np.indices(crop.shape[:2], np.float32)
+            px, py = parts[name].anchor
+            scale = 1 - 0.19 * np.clip((np.abs(xx - px) - 19) / 26, 0, 1)
+            my = py + (yy - py) / scale
+            parts[name].bent = cv2.remap(
+                parts[name].premultiplied,
+                xx,
+                my.astype(np.float32),
+                cv2.INTER_LINEAR,
+            )
     return parts
 
 

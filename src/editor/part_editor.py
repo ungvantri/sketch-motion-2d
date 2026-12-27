@@ -13,6 +13,7 @@ from src.editor.controls import (
     brush_controls,
     brush_size,
     cursor,
+    edit_events,
     history_buttons,
     preview,
 )
@@ -51,7 +52,7 @@ def _overlay(drawing, mask, automatic, edits, isolated):
     return preview(tinted, mask, 0)
 
 
-def edit_parts(screen, drawing, mask, joints, edits):
+def edit_parts(screen, drawing, mask, joints, edits, *, pending=False):
     ui, clock = Studio(screen), pg.time.Clock()
     automatic, _ = part_owners(make_rgba(drawing, mask), Skeleton(joints))
     draft = edits.copy()
@@ -116,7 +117,9 @@ def edit_parts(screen, drawing, mask, joints, edits):
                 ("Enter", "Áp dụng và về khung xương"),
             ]
         )
-        for event, pos, action, key in ui.events():
+        for event, pos, action, key in edit_events(
+            ui, lambda: not np.array_equal(draft, edits), back_discards=True, pending=pending
+        ):
             if action == "home":
                 raise ToHome
             if key in ENTER or action == "next":

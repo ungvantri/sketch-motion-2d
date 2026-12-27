@@ -26,11 +26,13 @@ class MouseSource:
     name = "chuột + phím mũi tên"
 
     def __init__(self, app):
-        self.x = app.root0[0]
+        self.home_x = app.root0[0]
         self.reset_pose()
 
     def reset_pose(self):
+        self.x = self.home_x
         self.angles = {}
+        self.displayed = {}
         self.drag = None
 
     @staticmethod
@@ -44,7 +46,7 @@ class MouseSource:
         """Bắt cổ tay gần nhất và giữ đúng điểm nắm kể cả khi bấm vào ngón tay."""
         self.drag = None
         root = (self.x, app.root0[1])
-        joints, _ = app.skel.pose(self.angles, root)
+        joints, _ = app.skel.pose(self.displayed or self.angles, root)
         side = self.wrist_at(app, joints, point)
         if side is None:
             return
@@ -56,6 +58,7 @@ class MouseSource:
         cross = (wx - sx) * (ey - sy) - (wy - sy) * (ex - sx)
         bend = side if abs(cross) < 1e-5 else ("r" if cross > 0 else "l")
         self.drag = side, bend, x - point[0], y - point[1]
+        self.aim = math.atan2(wy - sy, wx - sx)
 
     def move_drag(self, app, point):
         if self.drag is None:
@@ -63,6 +66,36 @@ class MouseSource:
         side, bend, dx, dy = self.drag
         target = point[0] + dx, point[1] + dy
         root = (self.x, app.root0[1])
+        # Chỉ khi kéo trực tiếp: chừa khoảng gập để hai ống tay không
+        # nằm đè khít lên nhau. Trò chơi vẫn với tới đúng vị trí mục tiêu.
+        sx, sy = app.shoulder(side, root)
+        vx, vy = target[0] - sx, target[1] - sy
+        upper = app.bone_len(f"upper_arm_{side}")
+        lower = app.bone_len(f"forearm_{side}")
+        limit = math.sqrt(
+            upper**2 + lower**2 + 2 * upper * lower * math.cos(math.radians(140))
+        )
+        distance = math.hypot(vx, vy)
+        aim = math.atan2(vy, vx)
+        # Khi với qua ngực, khuỷu nằm phía dưới đường vai – cổ tay.
+        # Chừa một góc gập nhỏ khi đích vượt tầm, tránh duỗi thành thanh
+        # thẳng và tránh để bắp tay đè lên cổ. Không áp dụng cho trò chơi.
+        inward = vx if side == "l" else -vx
+        if min(upper, lower) > 0:
+            reach = upper + lower
+            if inward > 0.22 * reach and vy > -0.6 * reach and distance > limit:
+                bend = "r" if side == "l" else "l"
+            flex = min(1, max(0, inward / (0.72 * reach), -vy / reach * 0.62))
+            maximum = reach * (1 - 0.085 * flex**2)
+            if distance > maximum:
+                target = sx + maximum * math.cos(aim), sy + maximum * math.sin(aim)
+        if distance < limit:
+            # Hướng vai tới cổ tay không xác định ngay tại tâm. Giảm
+            # độ nhạy ở đó để chuột xê dịch một pixel không lật khuỷu.
+            turn = math.remainder(aim - self.aim, math.tau)
+            aim = self.aim + turn * min(1.0, (distance / (0.55 * limit)) ** 2)
+            target = sx + limit * math.cos(aim), sy + limit * math.sin(aim)
+        self.aim = aim
         self.angles.update(reach_angles(app, side, target, root, bend=bend))
 
     def end_drag(self):
@@ -73,7 +106,15 @@ class MouseSource:
         self.x = app.clamp_x(self.x)
         root = (self.x, app.root0[1])
         if app.mode == "preview":
-            return self.angles.copy(), root, set()
+            # Hạn chế đổi góc đột ngột khi chuột đi qua vai hoặc đổi nghiệm gập.
+            for name, target in self.angles.items():
+                if name not in self.displayed:
+                    self.displayed[name] = next(
+                        b["rest_angle"] for b in app.skel.bones if b["name"] == name
+                    )
+                delta = math.remainder(target - self.displayed[name], 360)
+                self.displayed[name] += max(-23, min(23, delta))
+            return self.displayed.copy(), root, set()
         if app.mode == "obstacle":
             return ARMS_DOWN.copy(), root, set()
         if app.mode == "whack" and mouse is not None:

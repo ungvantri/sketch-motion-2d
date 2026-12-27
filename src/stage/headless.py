@@ -24,6 +24,8 @@ def run_headless(app, source, frames, fps=30, save_every=0, save_dir=None, video
                 hips_visible=getattr(source, "hips_visible", True),
                 hands_visible=getattr(source, "hands_visible", True),
             )
+            if getattr(app, "body", None) is not None and app.body.failed:
+                raise ValueError("Tiến trình làm mượt đã dừng. Hãy kiểm tra GPU và thử lại.")
             recorder.write(frame)
             if save_every and save_dir and i % save_every == 0:
                 path = Path(save_dir) / f"{app.mode}_{i:04d}.png"

@@ -9,7 +9,7 @@ import numpy as np
 
 from src.model_files import read_model
 from src.paths import RTMPOSE_MODEL
-from src.rigging.mask_pose import fit_template, suggest_joints
+from src.rigging.mask_pose import face_outline, fit_template, suggest_joints
 
 MODEL = RTMPOSE_MODEL
 logger = logging.getLogger(__name__)
@@ -242,6 +242,65 @@ def _assemble(points, scores, mask, box, neck, *, photo=False):
     return JointEstimate(result, "RTMPose", "Đã nhận diện khung xương", tuple(dict.fromkeys(uncertain)))
 
 
+def _align_cartoon(result, drawing, mask, box):
+    """Nếu hai tay sát má làm mô hình đặt cổ lên mặt, bám cằm và hai mép áo."""
+    j = result.joints
+    _, top, _, height = box
+    if min(j["wrist_l"][1], j["wrist_r"][1]) >= j["neck"][1]:
+        return
+    outline = face_outline(drawing, mask)
+    if outline is None:
+        return
+    (cx, chin), _ = outline
+    if not j["neck"][1] + 0.05 * height < chin < j["hip"][1]:
+        return
+    y = min(len(mask) - 1, chin + round(0.11 * height))
+    if not mask[y, cx]:
+        return
+    left = cx - np.logical_and.accumulate(mask[y, :cx][::-1]).sum()
+    right = cx + np.logical_and.accumulate(mask[y, cx:]).sum()
+    if not 0.12 * height < right - left < 0.34 * height:
+        return
+    j["neck"] = (cx, chin)
+    j["head_top"] = (cx, max(top, j["head_top"][1]))
+    gaps = np.flatnonzero(mask[y:, cx] == 0)
+    if gaps.size:
+        waist = y + gaps[0] - 0.09 * height
+        if j["hip"][1] < waist < min(j["knee_l"][1], j["knee_r"][1]):
+            for key in ("hip_l", "hip_r", "hip"):
+                j[key] = (j[key][0], waist)
+    for side, edge in (("l", left), ("r", right)):
+        j[f"shoulder_{side}"] = (edge, chin + 0.025 * height)
+
+
+def _check_spread(result, mask, box):
+    """Đối chiếu với đường nét khi cả hai cổ tay bị đặt trong thân."""
+    width = box[2]
+    j = result.joints
+    if not all(f"wrist_{side}" in result.uncertain for side in "lr"):
+        return result
+    if abs(j["wrist_r"][0] - j["wrist_l"][0]) >= 0.45 * width:
+        return result
+    try:
+        alternate = suggest_joints(mask)
+    except ValueError:
+        return result
+    for side, sign in zip("lr", (-1, 1)):
+        shoulder, elbow, wrist = (
+            alternate[f"{name}_{side}"] for name in ("shoulder", "elbow", "wrist")
+        )
+        if sign * (wrist[0] - shoulder[0]) < 0.22 * width:
+            return result
+        # Loại trường hợp hộp bao rộng do tóc, váy hoặc đạo cụ rời.
+        for a, b in ((shoulder, elbow), (elbow, wrist)):
+            x, y = np.rint(np.linspace(a, b, 24)).astype(int).T
+            if x.min() < 0 or x.max() >= mask.shape[1] or y.min() < 0 or y.max() >= mask.shape[0]:
+                return result
+            if np.count_nonzero(mask[y, x]) < 21:
+                return result
+    return JointEstimate(alternate, "Mặt nạ", "Đã dò hai tay dang theo nét vẽ")
+
+
 def estimate_joints(drawing, mask, model=MODEL):
     """Kết quả luôn cho biết cách ước lượng. Không mở webcam hay gửi ảnh ra ngoài."""
     soft = np.any((mask > 0) & (mask < 255))
@@ -251,19 +310,32 @@ def estimate_joints(drawing, mask, model=MODEL):
     _, _, w, h = box = cv2.boundingRect(mask)
     if not w:
         raise ValueError("Mặt nạ trống. Hãy tô vùng nhân vật.")
-    reason = "Chưa tải mô hình"
     if min(w, h) < 2:
         raise ValueError("Vùng nhân vật quá nhỏ để dựng xương.")
+    result = _estimate(drawing, mask, model, box, soft)
+    # Bóng trên giấy có thể làm tâm đầu và bề ngang thân lệch nhau.
+    # Không chuyển khớp ngoài khung sang bước kiểm tra xương hay trình sửa.
+    if all(0 <= x < mask.shape[1] and 0 <= y < mask.shape[0] for x, y in result.joints.values()):
+        return result
+    template = fit_template(box)
+    return JointEstimate(template, "Khung mẫu", "Kiểm tra mặt nạ và khớp vai", tuple(template))
+
+
+def _estimate(drawing, mask, model, box, soft):
+    reason = "Chưa tải mô hình"
     if model.is_file():
         try:
             session = _session(model)
-            reason = "AI chưa nhận rõ tư thế"
+            reason = "Chưa nhận rõ tư thế"
             candidate = None
             for probe, bounds, neck in _pose_inputs(drawing, mask, box):
                 points, scores = _predict(session, probe, bounds)
                 result = _assemble(points, scores, mask, box, neck, photo=soft)
                 if result:
                     if not soft or len(result.uncertain) < 2:
+                        if not soft:
+                            _align_cartoon(result, drawing, mask, box)
+                            return _check_spread(result, mask, box)
                         return result
                     candidate = result
                     break
@@ -280,7 +352,8 @@ def estimate_joints(drawing, mask, model=MODEL):
             logger.warning("Không thể chạy RTMPose: %s", exc)
             reason = "Không mở được mô hình"
     try:
-        joints = suggest_joints(mask)
+        outline = None if soft else face_outline(drawing, mask)
+        joints = suggest_joints(mask, chin=outline[0][1] if outline else None)
         return JointEstimate(joints, "Mặt nạ", reason, tuple(joints) if soft else ())
     except ValueError:
         template = fit_template(box)

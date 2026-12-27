@@ -27,10 +27,12 @@ LANDMARKS = {
     28: "ankle_r",
 }
 
-# Các điểm bổ sung chỉ dùng cho hình xem trước, không đổi cách điều khiển nhân vật.
+# Mốc bổ sung cho hình xem trước và tùy chọn quay theo khuôn mặt.
 PREVIEW_LANDMARKS = {
     **LANDMARKS,
     0: "nose",
+    7: "ear_l",
+    8: "ear_r",
     19: "index_l",
     20: "index_r",
     31: "toe_l",

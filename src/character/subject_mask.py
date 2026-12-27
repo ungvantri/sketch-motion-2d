@@ -6,6 +6,7 @@ from functools import lru_cache
 import cv2
 import numpy as np
 
+from src.character.background_removal import white_canvas
 from src.model_files import read_model
 from src.paths import DETAIL_MODEL, SUBJECT_MODEL, WEBCAM_MODEL
 
@@ -20,6 +21,14 @@ def needs_subject(image, mask, *, paper=False):
     """Xét vùng nội dung trước lọc. Bỏ qua PNG đã có alpha và nền giấy sáng."""
     if min(mask.shape) < 48 or (image.shape[2] == 4 and np.any(image[..., 3] < 255)):
         return False
+    if paper and 0.04 < cv2.countNonZero(mask) / mask.size < 0.65:
+        # Với ảnh chụp giấy, ưu tiên nét liền trên giấy. Mô hình ảnh người
+        # dễ xóa phần mặt, áo trắng và bàn tay chỉ có viền mực.
+        _, _, stats, _ = cv2.connectedComponentsWithStats(mask)
+        largest = stats[1:, cv2.CC_STAT_AREA].max()
+        chroma = np.ptp(image[::4, ::4, :3], axis=2)
+        if largest >= 0.9 * cv2.countNonZero(mask) and np.median(chroma) < 32:
+            return False
     color = image[..., :3]
     edges = np.concatenate((color[0], color[-1], color[:, 0], color[:, -1]))
     median = np.median(edges, axis=0)
@@ -216,11 +225,49 @@ def _main_alpha(alpha, image):
     edge = cv2.dilate(inside, None, iterations=2)
     alpha[(edge == 0) | (alpha < 16)] = 0
     alpha[alpha >= 242] = 255
+    # Tròng mắt và nét mặt tối có thể bị dự đoán thành lỗ nền.
+    # Chỉ khép lỗ nhỏ nằm kín trong nửa trên, không lấp khe nách thông ra ngoài.
+    x, y, w, h, area = stats[largest]
+    face = alpha[y : y + h // 2, x : x + w]
+    if face.size:
+        cartoon = white_canvas(image)
+        # Trên giấy trắng, viền mắt và răng cũng có thể chỉ bị bán trong
+        # suốt. Tìm cả phần viền đó, rồi chỉ đắp kín ở giữa khuôn mặt.
+        _, holes, boxes, _ = cv2.connectedComponentsWithStats(
+            np.uint8(face < (242 if cartoon else 128))
+        )
+        color = image[y : y + h // 2, x : x + w, :3]
+        # Mảng trắng khép kín ở mắt và răng của hình màu cũng là tiền cảnh.
+        # Giới hạn quanh trục mặt để không lấp khoảng trống ở khuỷu.
+        for i, (a, b, dx, dy, size) in enumerate(boxes[1:], 1):
+            if a == 0 or b == 0 or a + dx >= w or b + dy >= len(face):
+                continue
+            if size > area * 0.022 or max(dx, dy) > 0.14 * h:
+                continue
+            box = np.s_[b : b + dy, a : a + dx]
+            hole = holes[box] == i
+            interior = (
+                cartoon and abs(a + dx / 2 - w / 2) < w * 0.15 and b + dy < h * 0.32
+            )
+            if not interior:
+                hole &= face[box] < 128
+                if size < 3 or np.count_nonzero(hole) < 3:
+                    continue
+            if interior or np.mean(color[box][hole].max(axis=1) < 100) > 0.55:
+                face[box][hole] = 255
+    if image.shape[2] == 4:
+        alpha[image[..., 3] == 0] = 0
     return alpha
 
 
 def subject_mask(image, model=None):
     """BGR/BGRA không có lề → mặt nạ alpha uint8, cùng kích thước ảnh nguồn."""
+    if image.shape[2] == 4:
+        # PNG cắt sẵn có biên trong suốt. make_bgra sẽ nhân alpha gốc đúng một lần.
+        source = image[..., 3]
+        rim = np.concatenate((source[0], source[-1], source[:, 0], source[:, -1]))
+        if np.mean(rim == 0) > 0.5 and 0 < np.mean(source > 0) < 0.93:
+            return cv2.compare(source, 0, cv2.CMP_GT)
     if model is not None:
         return _light_mask(image, model)
     h, w = image.shape[:2]
