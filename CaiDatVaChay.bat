@@ -1,0 +1,77 @@
+@echo off
+setlocal EnableExtensions DisableDelayedExpansion
+chcp 65001 >nul
+pushd "%~dp0" || (pause & exit /b 1)
+set "PYTHONUTF8=1"
+set "PYTHONHOME="
+set "PYTHONPATH="
+set "PYGAME_HIDE_SUPPORT_PROMPT=1"
+set "PY=.venv\Scripts\python.exe"
+set "PROBE=import sys, tkinter; sys.exit(sys.version_info[:2] != (3, 12) or sys.maxsize < 2**32)"
+
+echo [1/4] Kiểm tra Python 3.12 và môi trường SketchMotion...
+if exist "%PY%" goto check_env
+call :find_python
+if not errorlevel 1 goto create_env
+
+where.exe winget.exe >nul 2>&1 || goto need_python
+echo Không tìm thấy Python 3.12 64-bit có Tk. Đang cài cho tài khoản này bằng WinGet...
+winget install --id Python.Python.3.12 --exact --source winget --scope user --architecture x64 --silent
+if not "%errorlevel%"=="0" goto need_python
+call :find_python
+if errorlevel 1 goto need_python
+
+:create_env
+echo Đang tạo thư mục .venv...
+"%BASE%" %VERSION% -I -X utf8 -m venv .venv
+if errorlevel 1 goto bad_env
+
+:check_env
+if not exist ".venv\pyvenv.cfg" goto bad_env
+"%PY%" -I -c "%PROBE%"
+if errorlevel 1 goto bad_env
+echo [2/4] Kiểm tra và cài thư viện. Lần đầu có thể mất vài phút...
+"%PY%" -I -X utf8 -m pip --disable-pip-version-check install -r requirements.txt
+if errorlevel 1 goto install_error
+
+echo [3/4] Kiểm tra 7 mô hình chính. Lần đầu cần tải khoảng 343 MB...
+"%PY%" -B -u -m tools.download_models
+if errorlevel 1 goto install_error
+
+echo [4/4] Đang mở SketchMotion...
+"%PY%" -B main.py %*
+if not "%errorlevel%"=="0" goto failed
+popd
+exit /b 0
+
+:find_python
+set "BASE=py"
+set "VERSION=-3.12"
+py -3.12 -I -c "%PROBE%" >nul 2>&1 && exit /b 0
+set "VERSION="
+set "BASE=%LocalAppData%\Programs\Python\Python312\python.exe"
+"%BASE%" -I -c "%PROBE%" >nul 2>&1 && exit /b 0
+for %%P in (python.exe) do set "BASE=%%~$PATH:P"
+if not defined BASE exit /b 1
+if /i "%BASE%"=="%LocalAppData%\Microsoft\WindowsApps\python.exe" exit /b 1
+"%BASE%" -I -c "%PROBE%" >nul 2>&1
+exit /b %errorlevel%
+
+:need_python
+echo Hãy cài Python 3.12 64-bit có Tcl/Tk từ https://www.python.org/downloads/release/python-31210/
+echo Sau đó mở lại CaiDatVaChay.bat.
+goto failed
+
+:bad_env
+echo Kiểm tra Python 3.12 64-bit có Tcl/Tk và quyền ghi vào thư mục dự án.
+echo Nếu .venv cũ bị lỗi, hãy đổi tên thư mục đó rồi mở lại CaiDatVaChay.bat.
+goto failed
+
+:install_error
+echo Kiểm tra kết nối mạng và dung lượng trống rồi mở lại CaiDatVaChay.bat.
+
+:failed
+echo SketchMotion đã dừng. Vui lòng xem thông báo lỗi ở trên.
+popd
+pause
+exit /b 1

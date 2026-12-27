@@ -2,9 +2,13 @@
 
 Ứng dụng hoạt hình 2D của nhóm 6, môn Xử lý ảnh số. [Báo cáo cuối kỳ](docs/report/Report_Nhom6.docx).
 
-## Mở ứng dụng
+## Mở ứng dụng trên Windows
 
-Trên Windows, nhấp đúp [SketchMotion.cmd](SketchMotion.cmd). Bạn cũng có thể thả ảnh, tệp `.sketchmotion` hoặc video lên biểu tượng này. Nếu dùng dòng lệnh, chạy từ thư mục chứa [main.py](main.py).
+**Sau khi clone hoặc pull, nhấp đúp [CaiDatVaChay.bat](CaiDatVaChay.bat).** Lần đầu cần kết nối Internet. Tệp này tìm Python 3.12 64-bit có Tk, tạo môi trường `.venv`, cài thư viện, tải 7 mô hình chính (khoảng 343 MB) rồi mở SketchMotion. Nếu thiếu Python, tệp sẽ thử cài cho tài khoản hiện tại qua WinGet. Nếu máy không có WinGet, cài [Python 3.12 64-bit](https://www.python.org/downloads/release/python-31210/) với Tcl/Tk rồi nhấp đúp lại.
+
+Nếu tải bị gián đoạn, mở lại `CaiDatVaChay.bat`. Chương trình giữ lại các thư viện đã đáp ứng yêu cầu và các mô hình đã tải đủ, đúng phiên bản. Hai tính năng AI nâng cao có [hướng dẫn cài riêng](#thiết-lập-ai-nâng-cao).
+
+**Những lần sau**, nhấp đúp [SketchMotion.cmd](SketchMotion.cmd) để mở nhanh. Bạn cũng có thể thả ảnh, tệp `.sketchmotion` hoặc video lên biểu tượng này. Nếu dùng dòng lệnh, chạy từ thư mục chứa [main.py](main.py).
 
 ```powershell
 & .\.venv\Scripts\python.exe -B main.py
@@ -61,7 +65,7 @@ Kiểm tra bảy mô hình chính và thử dựng một tư thế bằng TaiChi
 & .\.venv\Scripts\python.exe -B main.py --check-models
 ```
 
-Khi chuyển sang máy Windows mới, có thể dùng Python 3.12 có Tk và [requirements.txt](requirements.txt). Chỉ cần tải lại trọng số nếu chưa sao chép `assets/models/` sang máy mới.
+Nếu muốn cài thủ công, dùng Python 3.12 có Tk và [requirements.txt](requirements.txt). Lệnh cuối kiểm tra và tải những mô hình còn thiếu hoặc sai phiên bản.
 
 ```powershell
 python -m venv .venv
@@ -69,7 +73,9 @@ python -m venv .venv
 & .\.venv\Scripts\python.exe -m tools.download_models
 ```
 
-Hai tính năng AI dùng môi trường riêng trên máy có GPU NVIDIA tương thích. Ví dụ dưới đây dùng PyTorch CUDA 12.6.
+### Thiết lập AI nâng cao
+
+Làm mượt chuyển động bằng TaiChi và tạo góc nhìn bằng Stable Zero123 dùng môi trường riêng trên máy có GPU NVIDIA tương thích. Ví dụ dưới đây dùng PyTorch CUDA 12.6.
 
 ```powershell
 python -m venv .venv-views
