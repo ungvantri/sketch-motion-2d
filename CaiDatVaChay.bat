@@ -9,7 +9,7 @@ set "PYGAME_HIDE_SUPPORT_PROMPT=1"
 set "PY=.venv\Scripts\python.exe"
 set "PROBE=import sys, tkinter; sys.exit(sys.version_info[:2] != (3, 12) or sys.maxsize < 2**32)"
 
-echo [1/4] Kiểm tra Python 3.12 và môi trường SketchMotion...
+echo [1/5] Kiểm tra Python 3.12 và môi trường SketchMotion...
 if exist "%PY%" goto check_env
 call :find_python
 if not errorlevel 1 goto create_env
@@ -30,15 +30,12 @@ if errorlevel 1 goto bad_env
 if not exist ".venv\pyvenv.cfg" goto bad_env
 "%PY%" -I -c "%PROBE%"
 if errorlevel 1 goto bad_env
-echo [2/4] Kiểm tra và cài thư viện. Lần đầu có thể mất vài phút...
-"%PY%" -I -X utf8 -m pip --disable-pip-version-check install -r requirements.txt
-if errorlevel 1 goto install_error
+echo Lần đầu cần tải khoảng 3,6 GB dữ liệu mô hình, chưa tính thư viện và PyTorch.
+echo Vui lòng giữ cửa sổ này mở. Có thể chạy lại nếu mạng bị ngắt.
+"%PY%" -B -u -m tools.setup_windows
+if not "%errorlevel%"=="0" goto install_error
 
-echo [3/4] Kiểm tra 7 mô hình chính. Lần đầu cần tải khoảng 343 MB...
-"%PY%" -B -u -m tools.download_models
-if errorlevel 1 goto install_error
-
-echo [4/4] Đang mở SketchMotion...
+echo [5/5] Đã kiểm tra đủ 9 mô hình. Đang mở SketchMotion...
 "%PY%" -B main.py %*
 if not "%errorlevel%"=="0" goto failed
 popd
@@ -68,7 +65,8 @@ echo Nếu .venv cũ bị lỗi, hãy đổi tên thư mục đó rồi mở l�
 goto failed
 
 :install_error
-echo Kiểm tra kết nối mạng và dung lượng trống rồi mở lại CaiDatVaChay.bat.
+echo Chưa cài đủ SketchMotion. Xem lỗi ở trên, kiểm tra mạng và dung lượng đĩa.
+echo Chạy lại CaiDatVaChay.bat để tiếp tục. Các mô hình đã kiểm tra sẽ được giữ lại.
 
 :failed
 echo SketchMotion đã dừng. Vui lòng xem thông báo lỗi ở trên.

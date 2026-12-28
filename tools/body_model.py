@@ -4,6 +4,7 @@ Chạy riêng với PyTorch trong .venv-views. Giao tiếp qua hai luồng nhị
 cục bộ, không lưu khung hình. Kiến trúc gốc của Aliaksandr Siarohin (MIT).
 """
 
+import os
 import sys
 
 import numpy as np
@@ -12,6 +13,7 @@ from safetensors.torch import load_file
 from torch.nn import functional as F
 
 from tools.download_body import MODEL
+from tools.torch_device import device
 
 SIZE = 256
 GRID = SIZE // 4
@@ -19,10 +21,16 @@ GRID = SIZE // 4
 
 class PoseGenerator:
     def __init__(self):
-        self.weights = load_file(str(MODEL), device="cuda:0")
+        self.device = device()
+        self.dtype = torch.float16 if self.device == "cuda" else torch.float32
+        if self.device == "cpu":
+            torch.set_num_threads(min(6, os.cpu_count() or 1))
+        self.weights = load_file(str(MODEL), device=self.device)
         for name, value in self.weights.items():
+            value = value.to(self.dtype)
             if value.ndim == 4:
-                self.weights[name] = value.contiguous(memory_format=torch.channels_last)
+                value = value.contiguous(memory_format=torch.channels_last)
+            self.weights[name] = value
 
     def conv(self, x, name):
         kernel = self.weights[name + ".weight"]
@@ -39,7 +47,7 @@ class PoseGenerator:
 
     def encode(self, pixels):
         # Đầu vào BGR từ OpenCV. Bộ sinh nhận ảnh RGB trong [0, 1].
-        x = torch.from_numpy(pixels).to("cuda", dtype=torch.float16)
+        x = torch.from_numpy(pixels).to(self.device, dtype=self.dtype)
         x = x.flip(-1).permute(2, 0, 1).unsqueeze(0) / 255
         x = self.block(x, "first")
         for i in range(2):
@@ -64,12 +72,12 @@ class PoseGenerator:
         # Chuyển đặc trưng từ ảnh gốc sang tư thế đích. Ở vùng bị che,
         # mốc nằm ngoài ảnh và phần vải đổi hướng quá nhiều, lấy đặc trưng
         # của bản dẫn để mô hình không chép bàn tay hoặc mặt sai vị trí.
-        grid = torch.from_numpy(coords).to("cuda").unsqueeze(0)
+        grid = torch.from_numpy(coords).to(self.device).unsqueeze(0)
         mapped = F.grid_sample(source, grid[..., :2], align_corners=False)
         target = self.encode(guide)
         confidence = F.cosine_similarity(mapped, target.float(), dim=1, eps=1e-6)
         weight = ((confidence - 0.82) * 5.5).clamp(0, 1) * grid[..., 2]
-        features = torch.lerp(target, mapped.half(), weight[:, None].half())
+        features = torch.lerp(target, mapped.to(self.dtype), weight[:, None].to(self.dtype))
         features = features.contiguous(memory_format=torch.channels_last)
         return self.decode(features)
 
@@ -86,11 +94,9 @@ def main():
     initial = read_image()
     if initial is None:
         return
-    if not torch.cuda.is_available():
-        raise RuntimeError("Làm mượt vùng khớp cần GPU CUDA.")
     model = PoseGenerator()
     source = model.encode(initial).float()
-    model.decode(source.half())
+    model.decode(source.to(model.dtype))
     sys.stdout.buffer.write(b"OK")
     sys.stdout.buffer.flush()
     while (guide := read_image()) is not None:

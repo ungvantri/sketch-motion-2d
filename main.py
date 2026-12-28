@@ -25,13 +25,16 @@ MOTION = MOTIONS / "wave_right_arm.json"
 
 
 def _check_models():
-    """Kiểm tra mô hình ngoại tuyến, không mở webcam."""
+    """Kiểm tra cả chín mô hình ngoại tuyến, không mở webcam."""
     import numpy as np
 
     from src.character.subject_mask import _details, subject_mask
     from src.motion.webcam_tracking import PoseDetector
     from src.rendering.compositor import alpha_over
     from src.rigging.arm_parsing import _arm_scores, _clothing_scores
+    from tools.download_body import GENERATOR_SHA256, MODEL
+    from tools.download_views import verify as verify_views
+    from tools.model_download import valid
 
     project = open_character(MOCHI_IMAGE, auto=True)
     drawing = project.prepared.drawing
@@ -70,18 +73,19 @@ def _check_models():
         print("MediaPipe Pose Landmarker Lite OK (ảnh trống, không mở webcam)")
     finally:
         detector.close()
-    # Dựng AI là tính năng tùy chọn. Kiểm tra một lần suy luận thật khi
-    # có bộ sinh và GPU, không bắt buộc CUDA trên máy chỉ chạy ghép lớp.
+    verify_views()
+    print("Stable Zero123 OK (đã kiểm tra cấu hình và trọng số)")
+    if not valid(MODEL, GENERATOR_SHA256):
+        raise ValueError("Thiếu hoặc sai trọng số FOMM. Chạy lại CaiDatVaChay.bat.")
     app = StageSession(drawing, project.joints, project.prepared.mask)
     try:
         if not app.start_body() or not app.body.ready(wait=True):
-            print("Tính năng làm mượt chưa sẵn sàng. Có thể dùng ghép lớp 2D.")
-            return
+            raise ValueError("Không nạp được FOMM. Chạy lại CaiDatVaChay.bat.")
         pose = PresetSource(app, selected="wave").get(app, 0.5, None, {})
         app.step(*pose)
         if app.body.failed or app.body.last_output is None:
             raise ValueError("Bộ sinh TaiChi không trả về khung hình.")
-        print("FOMM TaiChi OK (đã dựng một tư thế vẫy tay trên GPU)")
+        print("FOMM TaiChi OK (đã dựng một tư thế vẫy tay)")
     finally:
         app.close_body()
 
@@ -135,7 +139,7 @@ def _play_project(project, args):
             if not app.start_body() or not app.body.ready(wait=True):
                 app.close_body()
                 if getattr(args, "body_ai", False):
-                    raise ValueError("Không bật được tính năng làm mượt. Kiểm tra CUDA và trọng số TaiChi.")
+                    raise ValueError("Không bật được tính năng làm mượt. Chạy lại CaiDatVaChay.bat.")
                 print("Không chạy được bộ làm mượt. Đang dùng ghép lớp 2D.")
             frames = args.auto
             if app.motion_video:

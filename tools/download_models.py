@@ -6,6 +6,7 @@ import sys
 import urllib.request
 import zipfile
 
+from tools.model_download import download, retry, valid
 from src.model_files import SHA256
 from src.paths import (
     CLOTHING_MODEL,
@@ -58,29 +59,39 @@ MODELS = {
 }
 
 
+def converted_model(url, expected):
+    if url is None:
+        from tools.bodypix import download_parts
+
+        data = download_parts()
+    else:
+        with urllib.request.urlopen(url, timeout=90) as stream:
+            packed = stream.read()
+        try:
+            with zipfile.ZipFile(io.BytesIO(packed)) as archive:
+                data = archive.read(next(k for k in archive.namelist() if k.endswith("/end2end.onnx")))
+        except (zipfile.BadZipFile, StopIteration) as exc:
+            raise ValueError("Tệp RTMPose-M không đầy đủ") from exc
+    if hashlib.sha256(data).hexdigest() != expected:
+        raise ValueError("SHA-256 không khớp sau chuyển đổi")
+    return data
+
+
 def main():
     MODEL_DIR.mkdir(parents=True, exist_ok=True)
     for name, (url, expected) in MODELS.items():
         path = MODEL_DIR / name
-        if path.is_file() and hashlib.sha256(path.read_bytes()).hexdigest() == expected:
+        if url and not url.endswith(".zip"):
+            download(url, path, expected)
+        elif valid(path, expected):
             print("Đã có", name)
-            continue
-        if url is None:
-            from tools.bodypix import download_parts
-
-            data = download_parts()
         else:
-            with urllib.request.urlopen(url, timeout=90) as stream:
-                data = stream.read()
-        if url and url.endswith(".zip"):
-            with zipfile.ZipFile(io.BytesIO(data)) as archive:
-                data = archive.read(next(k for k in archive.namelist() if k.endswith("/end2end.onnx")))
-        if hashlib.sha256(data).hexdigest() != expected:
-            raise ValueError(f"Tải không hoàn chỉnh hoặc sai phiên bản {name}.")
-        temp = path.with_suffix(".part")
-        temp.write_bytes(data)
-        temp.replace(path)
-        print("Đã tải", path)
+            print("Đang tải và chuyển đổi", name, flush=True)
+            data = retry(name, lambda: converted_model(url, expected))
+            temp = path.with_suffix(".part")
+            temp.write_bytes(data)
+            temp.replace(path)
+            print("Đã tải", path)
 
 
 if __name__ == "__main__":

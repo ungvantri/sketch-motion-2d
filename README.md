@@ -4,9 +4,13 @@
 
 ## Mở ứng dụng trên Windows
 
-**Sau khi clone hoặc pull, nhấp đúp [CaiDatVaChay.bat](CaiDatVaChay.bat).** Lần đầu cần kết nối Internet. Tệp này tìm Python 3.12 64-bit có Tk, tạo môi trường `.venv`, cài thư viện, tải 7 mô hình chính (khoảng 343 MB) rồi mở SketchMotion. Nếu thiếu Python, tệp sẽ thử cài cho tài khoản hiện tại qua WinGet. Nếu máy không có WinGet, cài [Python 3.12 64-bit](https://www.python.org/downloads/release/python-31210/) với Tcl/Tk rồi nhấp đúp lại.
+**Giải nén toàn bộ dự án vào thư mục có quyền ghi rồi nhấp đúp [CaiDatVaChay.bat](CaiDatVaChay.bat).** Nếu dùng Git, mở tệp này sau khi clone hoặc pull. Cần có cả thư mục `tools`, `src`, `assets` và hai tệp requirements.
 
-Nếu tải bị gián đoạn, mở lại `CaiDatVaChay.bat`. Chương trình giữ lại các thư viện đã đáp ứng yêu cầu và các mô hình đã tải đủ, đúng phiên bản. Hai tính năng AI nâng cao có [hướng dẫn cài riêng](#thiết-lập-ai-nâng-cao).
+Lần đầu cần Internet. Tệp BAT tìm Python 3.12 64-bit có Tk, tạo `.venv` và `.venv-views`, cài thư viện, tải và kiểm tra **9 mô hình** rồi mở ứng dụng. Nếu thiếu Python, tệp sẽ thử cài cho tài khoản hiện tại qua WinGet. Máy thiếu cả Python và WinGet cần cài [Python 3.12 64-bit](https://www.python.org/downloads/release/python-31210/) với Tcl/Tk trước.
+
+Riêng dữ liệu mô hình cần tải khoảng 3,6 GB. Bản PyTorch CUDA có thể cần thêm khoảng 3 GB tải xuống. Nên để trống ít nhất 15 GB cho môi trường Python, trọng số và tệp tạm. Giữ cửa sổ cài đặt mở trong lúc giải nén thư viện. Máy không có CUDA dùng CPU, nên làm mượt và tạo góc nhìn sẽ chậm hơn.
+
+Nếu mất mạng, mở lại `CaiDatVaChay.bat`. Tệp đúng SHA-256 được giữ lại. FOMM và Stable Zero123 có thể tải tiếp nếu máy chủ hỗ trợ. Nếu chương trình báo lỗi, xem tên bước và tên tệp ngay phía trên thông báo.
 
 **Những lần sau**, nhấp đúp [SketchMotion.cmd](SketchMotion.cmd) để mở nhanh. Bạn cũng có thể thả ảnh, tệp `.sketchmotion` hoặc video lên biểu tượng này. Nếu dùng dòng lệnh, chạy từ thư mục chứa [main.py](main.py).
 
@@ -35,7 +39,7 @@ Khâu xử lý ảnh đầu vào vẫn giữ các bước đã học. Chẳng h�
 
 Với tranh có tay áo liền màu, SketchMotion đo bề rộng ống tay trên ảnh gốc và nối mép dưới tay áo với sườn khi nhân vật giơ tay. Nếu khuỷu nằm trên đường chéo, chương trình còn xét vị trí cổ tay và khoảng trống ở nách để phân biệt tay dang với tay buông. Nếu bạn đã sửa đường cắt bằng cọ gần vai, chương trình ưu tiên nét sửa của bạn.
 
-Khi tạo góc nhìn mới, ứng dụng tạm nhường GPU cho tác vụ đó rồi tự nạp lại bộ làm mượt khi hoàn tất hoặc khi bạn hủy. Nếu máy thiếu trọng số hoặc không chạy được CUDA, ứng dụng báo lỗi và tiếp tục ghép lớp 2D. Khi xuất video bằng dòng lệnh, bộ làm mượt cũng tự bật. Thêm `--body-ai` nếu muốn dừng xuất khi không nạp được mô hình.
+Khi tạo góc nhìn mới, ứng dụng tạm dừng bộ làm mượt rồi tự nạp lại khi hoàn tất hoặc khi bạn hủy. Nếu không nạp được bộ làm mượt, ứng dụng báo lỗi và tiếp tục ghép lớp 2D. Khi xuất video bằng dòng lệnh, bộ làm mượt cũng tự bật. Thêm `--body-ai` nếu muốn dừng xuất khi không nạp được mô hình.
 
 ```powershell
 & .\.venv\Scripts\python.exe -B main.py --image "nhan-vat.png" --preset wave --body-ai --auto 120 --video "vay-tay.mp4"
@@ -59,13 +63,13 @@ Mochi có sẵn bốn góc vẽ nghiêng. Nếu đã tạo góc bằng AI, bạn
 
 ## Kiểm tra và thiết lập trên máy khác
 
-Kiểm tra bảy mô hình chính và thử dựng một tư thế bằng TaiChi nếu có GPU tương thích. Lệnh này không mở webcam.
+Lệnh sau chạy thử bảy mô hình xử lý ảnh và tư thế, dựng một tư thế với FOMM TaiChi, đồng thời kiểm tra tám tệp cấu hình và trọng số của Stable Zero123. Lệnh không mở webcam. Để thử tạo ảnh ở góc mới, nhấn `G` trong Xem thử rồi chọn **Tạo góc nhìn**.
 
 ```powershell
 & .\.venv\Scripts\python.exe -B main.py --check-models
 ```
 
-Nếu muốn cài thủ công, dùng Python 3.12 có Tk và [requirements.txt](requirements.txt). Lệnh cuối kiểm tra và tải những mô hình còn thiếu hoặc sai phiên bản.
+Nếu muốn cài thủ công, dùng Python 3.12 có Tk và [requirements.txt](requirements.txt). Ba lệnh dưới đây cài phần chính với bảy mô hình. Cài tiếp hai mô hình còn lại theo mục bên dưới.
 
 ```powershell
 python -m venv .venv
@@ -75,7 +79,7 @@ python -m venv .venv
 
 ### Thiết lập AI nâng cao
 
-Làm mượt chuyển động bằng TaiChi và tạo góc nhìn bằng Stable Zero123 dùng môi trường riêng trên máy có GPU NVIDIA tương thích. Ví dụ dưới đây dùng PyTorch CUDA 12.6.
+Tệp BAT đã cài cả hai mô hình này. Khi cài thủ công, dùng chung môi trường riêng cho FOMM và Stable Zero123. Ví dụ dưới đây dùng PyTorch CUDA 12.6. Với máy chỉ dùng CPU, thay `cu126` bằng `cpu` trong đường dẫn.
 
 ```powershell
 python -m venv .venv-views

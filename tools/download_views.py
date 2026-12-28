@@ -1,9 +1,9 @@
 """Tải riêng Stable Zero123 cho chức năng tạo góc nhìn 2D. Không chạy mã từ kho mô hình."""
 
-import hashlib
-import time
-import urllib.request
 from pathlib import Path
+
+from tools.model_download import download as download_file
+from tools.model_download import valid
 
 REVISION = "a6c09344fbd45843d35f2095c203c4a8e55b4dbb"
 BASE_URL = (
@@ -22,44 +22,14 @@ FILES = {
 }
 
 
-def valid(path, expected):
-    if not path.is_file():
-        return False
-    digest = hashlib.sha256()
-    with path.open("rb") as inp:
-        for block in iter(lambda: inp.read(1024 * 1024), b""):
-            digest.update(block)
-    return digest.hexdigest() == expected
-
-
 def download(name, digest):
-    path = FOLDER / name
-    if valid(path, digest):
-        return
-    path.parent.mkdir(exist_ok=True, parents=True)
-    part = path.with_suffix(".part")
-    for attempt in range(5):
-        size = part.stat().st_size if part.exists() else 0
-        req = urllib.request.Request(
-            BASE_URL + name, headers={"Range": f"bytes={size}-"} if size else {}
-        )
-        try:
-            with urllib.request.urlopen(req, timeout=90) as response:
-                append = response.status == 206 and size > 0
-                with part.open("ab" if append else "wb") as f:
-                    for block in iter(lambda: response.read(1024 * 1024), b""):
-                        f.write(block)
-            if valid(part, digest):
-                part.replace(path)
-                return
-            part.unlink()
-            raise ValueError("SHA-256 không khớp")
-        except (ValueError, OSError) as error:
-            if getattr(error, "code", None) == 416:
-                part.unlink(missing_ok=True)
-            if attempt == 4:
-                raise
-            time.sleep(2 + attempt)
+    download_file(BASE_URL + name, FOLDER / name, digest)
+
+
+def verify(folder=FOLDER):
+    for name, digest in FILES.items():
+        if not valid(folder / name, digest):
+            raise ValueError(f"Thiếu hoặc sai trọng số {name}. Chạy lại CaiDatVaChay.bat.")
 
 
 if __name__ == "__main__":

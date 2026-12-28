@@ -1,4 +1,4 @@
-# Môi trường AI riêng. Cài PyTorch theo GPU trước (xem README).
+# CaiDatVaChay.bat cài PyTorch cho CUDA hoặc CPU trong .venv-views trước.
 diffusers==0.35.2
 transformers==4.55.4
 accelerate==1.10.1

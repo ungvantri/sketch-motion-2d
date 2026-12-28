@@ -23,33 +23,28 @@ def _watch_cancel(dest):
         sleep(0.08)
 
 
-def _verify(folder):
-    from tools.download_views import FILES, valid
-
-    for name, digest in FILES.items():
-        if not valid(folder / name, digest):
-            raise ValueError(f"Thiếu hoặc sai trọng số {name}. Chạy python -m tools.download_views.")
-
-
 def generate(folder, source, dest, angles, steps, seed):
+    from tools.download_views import verify
+
     def check_cancelled():
         if (dest / "cancel").exists():
             raise SystemExit(1)
 
     print("PHASE Đang mở thư viện và kiểm tra mô hình", flush=True)
     with ThreadPoolExecutor(max_workers=1) as pool:
-        verified = pool.submit(_verify, folder)
+        verified = pool.submit(verify, folder)
         import numpy as np
         import torch
         from diffusers import AutoencoderKL, DDIMScheduler, UNet2DConditionModel
         from PIL import Image
         from safetensors.torch import load_file
         from transformers import CLIPVisionModelWithProjection
+        from tools.torch_device import device as select_device
 
         verified.result()
     check_cancelled()
-    cuda = torch.cuda.is_available()
-    device = "cuda" if cuda else "cpu"
+    device = select_device()
+    cuda = device == "cuda"
     dtype = torch.float16 if cuda else torch.float32
     torch.set_num_threads(min(6, os.cpu_count() or 1))
     flags = {

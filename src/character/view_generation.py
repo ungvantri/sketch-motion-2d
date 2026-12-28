@@ -131,7 +131,7 @@ class ViewJob:
     def __init__(self, head, *, retry=False, angle=0):
         image = head_input(head)
         if not PYTHON.is_file() or not (MODEL_DIR / "stable-zero123" / "unet").is_dir():
-            raise ValueError("Thiếu mô hình tạo góc nhìn. Xem mục Góc nhìn 2D trong README.")
+            raise ValueError("Thiếu môi trường hoặc mô hình góc nhìn. Chạy lại CaiDatVaChay.bat.")
         self.progress = 0
         self.started = monotonic()
         self.phase = "Đang tải mô hình"
