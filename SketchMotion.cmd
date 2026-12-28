@@ -1,17 +1,17 @@
 @echo off
-setlocal
-set "INPUT=%~f1"
-pushd "%~dp0" || exit /b 1
-set "PYTHONUTF8=1"
+setlocal EnableExtensions DisableDelayedExpansion
+set "PYTHON=%~dp0.venv\Scripts\pythonw.exe"
+if not exist "%PYTHON%" goto not_installed
 set "PYGAME_HIDE_SUPPORT_PROMPT=1"
-set "PYTHON=python"
-if exist ".venv\Scripts\python.exe" set "PYTHON=.venv\Scripts\python.exe"
-if not defined INPUT (
-    "%PYTHON%" -B main.py
+if "%~1"=="" (
+    start "" /D "%~dp0." "%PYTHON%" -E -B -X utf8 main.py
 ) else (
-    "%PYTHON%" -B main.py "%INPUT%"
+    start "" /D "%~dp0." "%PYTHON%" -E -B -X utf8 main.py "%~f1"
 )
-set "RESULT=%ERRORLEVEL%"
-popd
-if not "%RESULT%"=="0" pause
-exit /b %RESULT%
+exit /b %errorlevel%
+
+:not_installed
+chcp 65001 >nul
+start "" "%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -WindowStyle Hidden -Command ^
+  "Add-Type -AssemblyName System.Windows.Forms; [Windows.Forms.MessageBox]::Show('Hãy chạy CaiDat.bat để cài đặt trước khi mở SketchMotion.', 'SketchMotion')"
+exit /b 1

@@ -28,6 +28,7 @@ if errorlevel 1 goto bad_env
 
 :check_env
 if not exist ".venv\pyvenv.cfg" goto bad_env
+if not exist ".venv\Scripts\pythonw.exe" goto bad_env
 "%PY%" -I -c "%PROBE%"
 if errorlevel 1 goto bad_env
 echo Lần đầu cần tải khoảng 3,6 GB dữ liệu mô hình, chưa tính thư viện và PyTorch.
@@ -35,9 +36,19 @@ echo Vui lòng giữ cửa sổ này mở. Có thể chạy lại nếu mạng b
 "%PY%" -B -u -m tools.setup_windows
 if not "%errorlevel%"=="0" goto install_error
 
-echo [5/5] Đã kiểm tra đủ 9 mô hình. Đang mở SketchMotion...
-"%PY%" -B main.py %*
-if not "%errorlevel%"=="0" goto failed
+echo [5/5] Đã kiểm tra đủ 9 mô hình. Đang tạo lối tắt...
+rem Mở thẳng pythonw để Windows không tạo cửa sổ dòng lệnh, kể cả lúc khởi động.
+"%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -Command ^
+  "$ErrorActionPreference = 'Stop';" ^
+  "$name = 'Mở SketchMotion.lnk'; $path = Join-Path $PWD.Path $name;" ^
+  "if (-not (Test-Path -LiteralPath $path)) { [IO.File]::Create($path).Dispose() };" ^
+  "$link = (New-Object -ComObject Shell.Application).Namespace($PWD.Path).ParseName($name).GetLink;" ^
+  "$link.Path = Join-Path $PWD.Path '.venv\Scripts\pythonw.exe';" ^
+  "$link.WorkingDirectory = $PWD.Path;" ^
+  "$link.Arguments = '-E -B -X utf8 main.py';" ^
+  "$link.Save()"
+if errorlevel 1 echo Không tạo được lối tắt. Bạn vẫn có thể dùng SketchMotion.cmd.
+echo Cài đặt hoàn tất. Nhấp đúp SketchMotion.cmd để chạy ứng dụng.
 popd
 exit /b 0
 
@@ -56,20 +67,20 @@ exit /b %errorlevel%
 
 :need_python
 echo Hãy cài Python 3.12 64-bit có Tcl/Tk từ https://www.python.org/downloads/release/python-31210/
-echo Sau đó mở lại CaiDatVaChay.bat.
+echo Sau đó mở lại CaiDat.bat.
 goto failed
 
 :bad_env
 echo Kiểm tra Python 3.12 64-bit có Tcl/Tk và quyền ghi vào thư mục dự án.
-echo Nếu .venv cũ bị lỗi, hãy đổi tên thư mục đó rồi mở lại CaiDatVaChay.bat.
+echo Nếu .venv cũ bị lỗi, hãy đổi tên thư mục đó rồi mở lại CaiDat.bat.
 goto failed
 
 :install_error
 echo Chưa cài đủ SketchMotion. Xem lỗi ở trên, kiểm tra mạng và dung lượng đĩa.
-echo Chạy lại CaiDatVaChay.bat để tiếp tục. Các mô hình đã kiểm tra sẽ được giữ lại.
+echo Chạy lại CaiDat.bat để tiếp tục. Các mô hình đã kiểm tra sẽ được giữ lại.
 
 :failed
-echo SketchMotion đã dừng. Vui lòng xem thông báo lỗi ở trên.
+echo Cài đặt chưa hoàn tất. Vui lòng xem thông báo lỗi ở trên.
 popd
 pause
 exit /b 1

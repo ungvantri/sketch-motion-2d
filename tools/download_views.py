@@ -29,7 +29,7 @@ def download(name, digest):
 def verify(folder=FOLDER):
     for name, digest in FILES.items():
         if not valid(folder / name, digest):
-            raise ValueError(f"Thiếu hoặc sai trọng số {name}. Chạy lại CaiDatVaChay.bat.")
+            raise ValueError(f"Thiếu hoặc sai trọng số {name}. Chạy lại CaiDat.bat.")
 
 
 if __name__ == "__main__":

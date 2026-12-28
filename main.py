@@ -76,11 +76,11 @@ def _check_models():
     verify_views()
     print("Stable Zero123 OK (đã kiểm tra cấu hình và trọng số)")
     if not valid(MODEL, GENERATOR_SHA256):
-        raise ValueError("Thiếu hoặc sai trọng số FOMM. Chạy lại CaiDatVaChay.bat.")
+        raise ValueError("Thiếu hoặc sai trọng số FOMM. Chạy lại CaiDat.bat.")
     app = StageSession(drawing, project.joints, project.prepared.mask)
     try:
         if not app.start_body() or not app.body.ready(wait=True):
-            raise ValueError("Không nạp được FOMM. Chạy lại CaiDatVaChay.bat.")
+            raise ValueError("Không nạp được FOMM. Chạy lại CaiDat.bat.")
         pose = PresetSource(app, selected="wave").get(app, 0.5, None, {})
         app.step(*pose)
         if app.body.failed or app.body.last_output is None:
@@ -139,7 +139,7 @@ def _play_project(project, args):
             if not app.start_body() or not app.body.ready(wait=True):
                 app.close_body()
                 if getattr(args, "body_ai", False):
-                    raise ValueError("Không bật được tính năng làm mượt. Chạy lại CaiDatVaChay.bat.")
+                    raise ValueError("Không bật được tính năng làm mượt. Chạy lại CaiDat.bat.")
                 print("Không chạy được bộ làm mượt. Đang dùng ghép lớp 2D.")
             frames = args.auto
             if app.motion_video:

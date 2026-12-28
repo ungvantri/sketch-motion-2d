@@ -4,15 +4,18 @@
 
 ## Mở ứng dụng trên Windows
 
-**Giải nén toàn bộ dự án vào thư mục có quyền ghi rồi nhấp đúp [CaiDatVaChay.bat](CaiDatVaChay.bat).** Nếu dùng Git, mở tệp này sau khi clone hoặc pull. Cần có cả thư mục `tools`, `src`, `assets` và hai tệp requirements.
+1. **Cài đặt**. Giải nén toàn bộ dự án vào thư mục có quyền ghi rồi nhấp đúp [CaiDat.bat](CaiDat.bat). Tệp này chỉ cài đặt và kiểm tra, ứng dụng sẽ không tự mở.
+2. **Chạy ứng dụng**. Nhấp đúp [SketchMotion.cmd](SketchMotion.cmd) hoặc thả ảnh, tệp `.sketchmotion` hay video lên tệp này. Cửa sổ lệnh sẽ đóng ngay khi khởi chạy.
 
-Lần đầu cần Internet. Tệp BAT tìm Python 3.12 64-bit có Tk, tạo `.venv` và `.venv-views`, cài thư viện, tải và kiểm tra **9 mô hình** rồi mở ứng dụng. Nếu thiếu Python, tệp sẽ thử cài cho tài khoản hiện tại qua WinGet. Máy thiếu cả Python và WinGet cần cài [Python 3.12 64-bit](https://www.python.org/downloads/release/python-31210/) với Tcl/Tk trước.
+Windows có thể hiện cửa sổ lệnh thoáng qua khi mở tệp `.cmd`. Để tránh cả lần chớp này, dùng lối tắt **Mở SketchMotion** do trình cài tạo trong thư mục dự án. Lối tắt mở trực tiếp ứng dụng bằng `pythonw.exe`.
+
+Lần đầu cần Internet. Tệp BAT tìm Python 3.12 64-bit có Tk, tạo `.venv` và `.venv-views`, cài thư viện, tải và kiểm tra **9 mô hình**. Nếu thiếu Python, tệp sẽ thử cài cho tài khoản hiện tại qua WinGet. Máy thiếu cả Python và WinGet cần cài [Python 3.12 64-bit](https://www.python.org/downloads/release/python-31210/) với Tcl/Tk trước.
 
 Riêng dữ liệu mô hình cần tải khoảng 3,6 GB. Bản PyTorch CUDA có thể cần thêm khoảng 3 GB tải xuống. Nên để trống ít nhất 15 GB cho môi trường Python, trọng số và tệp tạm. Giữ cửa sổ cài đặt mở trong lúc giải nén thư viện. Máy không có CUDA dùng CPU, nên làm mượt và tạo góc nhìn sẽ chậm hơn.
 
-Nếu mất mạng, mở lại `CaiDatVaChay.bat`. Tệp đúng SHA-256 được giữ lại. FOMM và Stable Zero123 có thể tải tiếp nếu máy chủ hỗ trợ. Nếu chương trình báo lỗi, xem tên bước và tên tệp ngay phía trên thông báo.
+Nếu mất mạng, mở lại `CaiDat.bat`. Tệp đúng SHA-256 được giữ lại. FOMM và Stable Zero123 có thể tải tiếp nếu máy chủ hỗ trợ. Nếu chương trình báo lỗi, xem tên bước và tên tệp ngay phía trên thông báo.
 
-**Những lần sau**, nhấp đúp [SketchMotion.cmd](SketchMotion.cmd) để mở nhanh. Bạn cũng có thể thả ảnh, tệp `.sketchmotion` hoặc video lên biểu tượng này. Nếu dùng dòng lệnh, chạy từ thư mục chứa [main.py](main.py).
+Để xem chi tiết lỗi khi ứng dụng không mở được, chạy lệnh sau trong PowerShell tại thư mục chứa [main.py](main.py).
 
 ```powershell
 & .\.venv\Scripts\python.exe -B main.py

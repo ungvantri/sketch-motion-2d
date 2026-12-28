@@ -61,7 +61,7 @@ def setup_views():
 
 def main():
     if Path(sys.prefix).resolve() != (ROOT / ".venv").resolve():
-        sys.exit("Hãy chạy CaiDatVaChay.bat để cài thư viện vào .venv của dự án.")
+        sys.exit("Hãy chạy CaiDat.bat để cài thư viện vào .venv của dự án.")
     print("[2/5] Kiểm tra thư viện ứng dụng (.venv)...")
     install(sys.executable, "-r", "requirements.txt")
     subprocess.run(
